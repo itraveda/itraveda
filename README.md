@@ -7,7 +7,7 @@ Stack: server-rendered HTML (SEO) · Cloudflare Pages Functions · D1 (SQLite) �
 3. `npx wrangler d1 execute itraveda-db --remote --file=schema.sql`
 4. VS Code se GitHub par push karein.
 5. Cloudflare → Workers & Pages → Create → Pages → GitHub repo chunein (Build command khaali, output directory `public`).
-6. Pages → Settings → Bindings: D1 `DB` = itraveda-db. Settings → Variables/Secrets: `JWT_SECRET` (lambi random line), `ADMIN_EMAIL` (aapka email), `RZP_KEY`, `RZP_SECRET`, `CF_ID`, `CF_SECRET` (Cashfree), `BIZ_NAME`, `GSTIN`, `BIZ_ADDR`
+6. Pages → Settings → Bindings: D1 `DB` = itraveda-db. Settings → Variables/Secrets: `JWT_SECRET` (lambii random line), `ADMIN_EMAIL` (aapka email), `RZP_KEY`, `RZP_SECRET`, `CF_ID`, `CF_SECRET` (Cashfree), `BIZ_NAME`, `GSTIN`, `BIZ_ADDR`
 7. Domain: Pages → Custom domains → GoDaddy wala domain add karein; GoDaddy mein nameservers Cloudflare wale kar dein (Cloudflare "Add site" ke time batata hai).
 8. `/checkout.html` par ADMIN_EMAIL se pehle Sign-up karein, phir `/admin.html` par login.
 9. `public/robots.txt` mein YOURDOMAIN.com badlein.
