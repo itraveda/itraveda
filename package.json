@@ -1,0 +1,1 @@
+{"name":"itraveda","scripts":{"dev":"wrangler pages dev public"},"devDependencies":{"wrangler":"^3"}}

@@ -1,0 +1,1 @@
+export async function onRequest({env,params}){const o=await env.R2.get(params.key);if(!o)return new Response('',{status:404});return new Response(o.body,{headers:{'content-type':o.httpMetadata?.contentType||'image/jpeg','cache-control':'public,max-age=31536000'}})}
