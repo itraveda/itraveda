@@ -212,30 +212,39 @@ async function checkoutPage(el) {
 
 /* ---------- account / auth ---------- */
 function authView(el, onDone) {
-  let mode = 'login', sent = false;
-  const draw = (note) => {
-    const f = { login: 'Sign in', signup: 'Create account', forgot: 'Reset password' };
-    el.innerHTML = `<div class="box"><div class="tabs" role="tablist">${['login', 'signup'].map(m => `<button type="button" role="tab" data-m="${m}" class="${m === mode || (mode === 'forgot' && m === 'login') ? 'on' : ''}">${m === 'login' ? 'Sign in' : 'Create account'}</button>`).join('')}</div>
-<form id="af" novalidate>${mode === 'signup' ? '<label>Name<input name="name" autocomplete="name" maxlength="60"></label>' : ''}
+  let mode = 'login', sent = false, vals = {};
+  const today = new Date().toISOString().slice(0, 10);
+  const draw = (note, bad) => {
+    const signup = mode === 'signup', forgot = mode === 'forgot';
+    el.innerHTML = `<div class="box"><div class="tabs" role="tablist">${['login', 'signup'].map(m => `<button type="button" role="tab" data-m="${m}" class="${m === mode || (forgot && m === 'login') ? 'on' : ''}">${m === 'login' ? 'Sign in' : 'Create account'}</button>`).join('')}</div>
+<form id="af" novalidate>${signup ? '<label>Full name<input name="name" autocomplete="name" maxlength="60" required></label>' : ''}
 <label>Email<input name="email" type="email" required autocomplete="email"></label>
-${mode === 'forgot' && !sent ? '' : `<label>${mode === 'forgot' ? 'New password' : 'Password'}<input name="password" type="password" required autocomplete="${mode === 'login' ? 'current-password' : 'new-password'}">${mode !== 'login' ? '<small>At least 8 characters, with a letter and a number.</small>' : ''}</label>`}
-${sent ? '<label>6-digit code from your email<input name="code" class="otp" inputmode="numeric" maxlength="6" autocomplete="one-time-code"></label>' : ''}
-<button class="btn block">${mode === 'login' ? 'Sign in' : mode === 'signup' ? (C.otp && !sent ? 'Send verification code' : 'Create account') : (sent ? 'Save new password' : 'Send reset code')}</button>
-<p class="msg ${note ? 'ok' : ''}" role="alert">${note || ''}</p>${mode === 'login' ? '<p class="center"><button type="button" class="linkb" data-m="forgot">Forgot password?</button></p>' : ''}</form></div>`;
-    $$('[data-m]', el).forEach(b => b.onclick = () => { mode = b.dataset.m; sent = false; draw(); });
-    $('#af').onsubmit = async e => {
-      e.preventDefault(); const f = e.target, d = Object.fromEntries(new FormData(f)), btn = $('button.btn', f); btn.disabled = true;
+${signup ? `<div class="row2"><label>Gender<select name="gender" required><option value="">Select</option><option value="male">Male</option><option value="female">Female</option><option value="other">Other</option></select></label><label>Date of birth<input name="dob" type="date" required max="${today}" min="1900-01-01" autocomplete="bday"></label></div>` : ''}
+${forgot && !sent ? '' : `<label>${forgot ? 'New password' : 'Password'}<input name="password" type="password" required autocomplete="${mode === 'login' ? 'current-password' : 'new-password'}">${mode !== 'login' ? '<small>At least 8 characters, with a letter and a number.</small>' : ''}</label>`}
+${sent ? '<label>6-digit code from your email<input name="code" class="otp" inputmode="numeric" maxlength="6" autocomplete="one-time-code" required></label>' : ''}
+<button class="btn block">${mode === 'login' ? 'Sign in' : signup ? (C.otp && !sent ? 'Send verification code' : 'Create account') : (sent ? 'Save new password' : 'Send reset code')}</button>
+<p class="msg ${note && !bad ? 'ok' : ''}" role="alert">${note || ''}</p>${sent ? '<p class="center"><button type="button" class="linkb" id="rs">Did not get the code? Send again</button></p>' : ''}${mode === 'login' ? '<p class="center"><button type="button" class="linkb" data-m="forgot">Forgot password?</button></p>' : ''}${forgot ? '<p class="center"><button type="button" class="linkb" data-m="login">Back to sign in</button></p>' : ''}</form></div>`;
+    $$('[data-m]', el).forEach(b => b.onclick = () => { mode = b.dataset.m; sent = false; vals = {}; draw(); });
+    const f = $('#af');
+    for (const k in vals) if (f.elements[k] && k !== 'code') f.elements[k].value = vals[k]; // keep what was typed
+    const rs = $('#rs');
+    if (rs) rs.onclick = async () => { rs.disabled = true; const r = await api('otp', { email: vals.email, purpose: mode === 'forgot' ? 'reset' : 'signup' }); draw(r.error || 'A new code has been sent. Check your inbox and spam folder.', !!r.error); };
+    f.onsubmit = async e => {
+      e.preventDefault(); const d = Object.fromEntries(new FormData(f)), btn = $('button.btn', f); btn.disabled = true;
+      vals = { ...vals, ...d }; delete vals.code;
       let r;
       if (mode === 'login') {
         r = await api('login', d);
         if (!r.error) { setToken(r.token, (r.user.name || r.user.email).split(' ')[0]); return onDone(); }
-      } else if (mode === 'signup') {
-        if (C.otp && !sent) { r = await api('otp', { email: d.email, purpose: 'signup' }); if (!r.error) { sent = true; draw('We sent a code to your email. It is valid for 10 minutes.'); $('#af [name=email]').value = d.email; $('#af [name=password]').value = d.password; $('#af [name=name]') && ($('#af [name=name]').value = d.name); return; } }
+      } else if (signup) {
+        const miss = !d.name?.trim() ? 'Please enter your name' : !d.gender ? 'Please select your gender' : !d.dob ? 'Please enter your date of birth' : '';
+        if (miss) { btn.disabled = false; return say(f, miss); }
+        if (C.otp && !sent) { r = await api('otp', { email: d.email, purpose: 'signup' }); if (!r.error) { sent = true; return draw('We sent a 6-digit code to your email. It is valid for 10 minutes. Check spam too.'); } }
         else { r = await api('signup', d); if (!r.error) { setToken(r.token, (d.name || d.email).split(' ')[0]); return onDone(); } }
       } else if (!sent) {
-        r = await api('otp', { email: d.email, purpose: 'reset' }); if (!r.error) { sent = true; draw('If that email has an account, we sent a code. Enter it below with a new password.'); $('#af [name=email]').value = d.email; return; }
+        r = await api('otp', { email: d.email, purpose: 'reset' }); if (!r.error) { sent = true; return draw('If that email has an account, we sent a code. Enter it below with your new password.'); }
       } else {
-        r = await api('reset', d); if (!r.error) { mode = 'login'; sent = false; return draw('Password updated. You can sign in now.'); }
+        r = await api('reset', d); if (!r.error) { mode = 'login'; sent = false; vals = { email: d.email }; return draw('Password updated. You can sign in now.'); }
       }
       btn.disabled = false; say(f, r.error);
     };

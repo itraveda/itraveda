@@ -1,6 +1,6 @@
 import { J, mail, mailOn, hashPw, checkPw, sign, verify, hmacHex, safeEq, emailOk, cleanPhone, phoneOk, strongPw, rand6, esc } from '../../lib/util.js';
 import { SITE, siteOrigin, orderNo, prepaidOff } from '../../lib/site.js';
-import { otpMail, customerOrderMail, adminOrderMail, shippedMail } from '../../lib/mails.js';
+import { otpMail, welcomeMail, passwordChangedMail, customerOrderMail, adminOrderMail, shippedMail } from '../../lib/mails.js';
 
 const STATUSES = ['pending', 'placed', 'paid', 'shipped', 'delivered', 'cancelled', 'expired'];
 const OK_STATUS = "('paid','placed','shipped','delivered')";
@@ -68,6 +68,15 @@ async function human(c, b) {
 }
 const SEC_FAIL = () => J({ error: 'Security check failed. Please refresh and try again.' }, 400);
 const lowerEmail = e => String(e || '').trim().toLowerCase();
+const GENDERS = ['male', 'female', 'other'];
+// Date of birth as YYYY-MM-DD: must be a real date, customer must be 13 to 110 years old (change 13 below if you want a different minimum).
+const dobOk = s => {
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(s)) return false;
+  const d = new Date(s + 'T00:00:00Z');
+  if (isNaN(d) || d.toISOString().slice(0, 10) !== s) return false;
+  const age = (Date.now() - d.getTime()) / 31557600000;
+  return age >= 13 && age <= 110;
+};
 
 // ---------------------------------------------------------------- OTP
 async function otpSend(c) {
@@ -81,7 +90,7 @@ async function otpSend(c) {
   if (purpose === 'reset' && !user) return J({ ok: 1 }); // do not reveal which emails exist
   const code = rand6(), hash = await hmacHex(c.S, `${email}|${purpose}|${code}`);
   await c.D.prepare('insert into otps(email,purpose,hash,exp,tries) values(?,?,?,?,0) on conflict(email,purpose) do update set hash=excluded.hash,exp=excluded.exp,tries=0').bind(email, purpose, hash, Date.now() + 6e5).run();
-  if (!await mail(c.env, { to: email, subject: 'Your Itraveda code: ' + code, html: otpMail(code, purpose) })) return J({ error: 'We could not send the email right now. Please try again in a few minutes.' }, 502);
+  if (!await mail(c.env, { to: email, subject: `${code} is your Itraveda ${purpose === 'reset' ? 'password reset' : 'verification'} code`, html: otpMail(code, purpose) })) return J({ error: 'We could not send the email right now. Please try again in a few minutes.' }, 502);
   return J({ ok: 1 });
 }
 async function otpCheck(c, email, purpose, code) {
@@ -118,7 +127,7 @@ async function markPaid(c, col, val, payRef) {
 }
 async function notifyOrder(c, o) {
   c.wait(Promise.all([
-    mail(c.env, { to: o.email, subject: `Your Itraveda order ${orderNo(o.id)}`, html: customerOrderMail(o, c.origin) }),
+    mail(c.env, { to: o.email, subject: `Order confirmed: ${orderNo(o.id)} | Itraveda`, html: customerOrderMail(o, c.origin) }),
     mail(c.env, { to: c.env.ADMIN_EMAIL, subject: `New order ${orderNo(o.id)} · ₹${o.total}`, html: adminOrderMail(o, c.origin), replyTo: o.email || undefined })
   ]));
 }
@@ -143,10 +152,13 @@ async function createOrder(c) {
   await expire(c);
   if (!await human(c, b)) return SEC_FAIL();
   if (!await limit(c, 'order:' + c.ip, 15, 3600)) return TOO_MANY();
-  const name = clean(b.name, 80), phone = cleanPhone(b.phone), email = lowerEmail(b.email), addr = clean(b.addr, 400), state = clean(b.state, 40);
+  const name = clean(b.name, 80), phone = cleanPhone(b.phone), addr = clean(b.addr, 400), state = clean(b.state, 40);
   if (name.length < 2) return J({ error: 'Please enter your name' }, 400);
   if (!phoneOk(phone)) return J({ error: 'Enter a valid 10-digit mobile number' }, 400);
+  let email = lowerEmail(b.email);
   if (email && !emailOk(email)) return J({ error: 'Enter a valid email address' }, 400);
+  // Signed-in customer who left the email box empty: send the confirmation to their account email.
+  if (!email && c.me) email = lowerEmail((await D.prepare('select email from users where id=?').bind(c.me.id).first())?.email);
   if (addr.length < 10 || !/\b\d{6}\b/.test(addr)) return J({ error: 'Enter your full address including the 6-digit pin code' }, 400);
   if (!state) return J({ error: 'Please select your state' }, 400);
   if (!Array.isArray(b.items) || !b.items.length || b.items.length > 20) return J({ error: 'Your cart is empty' }, 400);
@@ -203,7 +215,7 @@ const ROUTES = {
 
   'GET me': async c => {
     if (!c.me) return J({ error: 'auth' }, 401);
-    const u = await c.D.prepare('select id,email,name,role from users where id=?').bind(c.me.id).first();
+    const u = await c.D.prepare('select id,email,name,role,gender,dob from users where id=?').bind(c.me.id).first();
     return u ? J(u) : J({ error: 'auth' }, 401);
   },
   'GET my-orders': async c => {
@@ -217,6 +229,10 @@ const ROUTES = {
     if (!await human(c, b)) return SEC_FAIL();
     if (!await limit(c, 'signup:' + c.ip, 10, 3600)) return TOO_MANY();
     if (!emailOk(email)) return J({ error: 'Enter a valid email address' }, 400);
+    const gender = String(b.gender || '').toLowerCase(), dob = String(b.dob || '').trim();
+    if (name.length < 2) return J({ error: 'Please enter your name' }, 400);
+    if (!GENDERS.includes(gender)) return J({ error: 'Please select your gender' }, 400);
+    if (!dobOk(dob)) return J({ error: 'Please enter a valid date of birth (you must be at least 13 years old)' }, 400);
     if (!strongPw(b.password)) return J({ error: 'Password needs 8+ characters with at least one letter and one number' }, 400);
     let verified = false;
     if (mailOn(c.env)) {
@@ -226,7 +242,8 @@ const ROUTES = {
     if (await c.D.prepare('select 1 from users where lower(email)=?').bind(email).first()) return J({ error: 'This email is already registered. Please sign in.' }, 400);
     // Only an email-verified sign-up can become admin.
     const role = verified && c.env.ADMIN_EMAIL && email === lowerEmail(c.env.ADMIN_EMAIL) ? 'admin' : 'user';
-    const r = await c.D.prepare('insert into users(email,name,pw,role) values(?,?,?,?)').bind(email, name, await hashPw(b.password), role).run();
+    const r = await c.D.prepare('insert into users(email,name,pw,role,gender,dob) values(?,?,?,?,?,?)').bind(email, name, await hashPw(b.password), role, gender, dob).run();
+    c.wait(mail(c.env, { to: email, subject: 'Welcome to Itraveda', html: welcomeMail(name, c.origin) }));
     return J({ token: await sign({ id: r.meta.last_row_id, role }, c.S), user: { email, name, role } });
   },
   'POST login': async c => {
@@ -244,6 +261,7 @@ const ROUTES = {
     const u = await c.D.prepare('select id from users where lower(email)=?').bind(email).first();
     if (!u || !await otpCheck(c, email, 'reset', b.code)) return J({ error: 'The code is wrong or expired. Request a new one.' }, 400);
     await c.D.prepare('update users set pw=? where id=?').bind(await hashPw(b.password), u.id).run();
+    c.wait(mail(c.env, { to: email, subject: 'Your Itraveda password was changed', html: passwordChangedMail(c.origin) }));
     return J({ ok: 1 });
   },
 

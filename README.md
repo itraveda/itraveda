@@ -15,8 +15,8 @@ Payments: Razorpay, Cashfree and Cash on Delivery. The whole site is in English;
 2. `npx wrangler d1 create itraveda-db`, then paste the `database_id` into `wrangler.toml`
 3. **New database:** run these in order  
    `npx wrangler d1 execute itraveda-db --remote --file=schema.sql`  
-   then `migrate_v2.sql`, `migrate_v3.sql`, `migrate_v4.sql`, `migrate_v5.sql`, `migrate_v6.sql`, `migrate_v7.sql`, and `products_seed.sql` (same command, different file).  
-   **Existing database already on v6:** run only `migrate_v7.sql` (before deploying this version). **Existing database from the old site:** run `migrate_v6.sql`, then `migrate_v7.sql`. It adds the new tables and converts the old Hindi categories and descriptions to English.
+   then `migrate_v2.sql` … `migrate_v8.sql` (in order), and `products_seed.sql` (same command, different file).  
+   **Existing database already on v7:** run only `migrate_v8.sql` (before deploying this version). **Existing database on v6:** run `migrate_v7.sql` then `migrate_v8.sql`. **Existing database from the old site:** run `migrate_v6.sql`, then `migrate_v7.sql`. It adds the new tables and converts the old Hindi categories and descriptions to English.
 4. Push to GitHub. Cloudflare → Workers & Pages → Create → Pages → connect the repo. Build command empty, output directory `public`.
 5. Pages → Settings → Bindings: D1 `DB` = itraveda-db.
 6. Pages → Settings → Variables and Secrets:
@@ -70,6 +70,13 @@ Admin → Products. For sizes, create one product per size with the same `group`
 - Online orders not paid within 30 minutes expire and stock returns; a late payment moves them back to paid.
 - The checkout page shows prices from the database, and the server recomputes everything when the order is placed.
 - To force browsers to reload CSS/JS after you change them, bump `VER` in `lib/layout.js`.
+
+## v11: account emails, gender and date of birth
+- **Sign-up** now asks for full name, email, gender (Male / Female / Other), date of birth (13+ years; change the `13` in `dobOk` in `functions/api/[[path]].js` if you want another minimum) and password, then a 6-digit email code. Needs `migrate_v8.sql` **before** you deploy, otherwise sign-up fails.
+- **Emails sent:** sign-up code, password-reset code, welcome mail after sign-up, "password was changed" notice, order confirmation to the customer (items, address, COD or paid, delivery time, links to order and invoice), new-order mail to you, shipped mail with tracking. Designs are in `lib/mails.js`.
+- If a signed-in customer leaves the email box empty at checkout, the confirmation goes to their account email.
+- **Test:** `/account` → Create account → code arrives → Sign out → Sign in → Forgot password → code arrives → set new password → "password changed" mail arrives → place a COD order with your own email → confirmation arrives.
+- **Mail not arriving?** Cloudflare → Pages → your project → Deployments → latest → Functions → Real-time logs. `mail failed 403` or `422` means the domain is not verified in Resend or `MAIL_FROM` uses a different domain. `mail failed 401` means a wrong `RESEND_KEY`. Resend's test sender `onboarding@resend.dev` only delivers to your own Resend account email, so use your verified domain for real customers.
 
 ---
 
