@@ -50,6 +50,10 @@ Local test: copy `.dev.vars.example` to `.dev.vars`, then `npm run dev`.
 - **Gift box & pouch:** `migrate_v7.sql` adds a hidden product "Gift box & pouch" (price 0). Set its real price in Admin and the add-on appears in the cart and on product pages.
 - **Ad tracking:** the browser saves `utm_*`, `campaign_id`, `ad_id`, `fbclid` from the ad link (30 days) and sends them with the order. Admin → Orders shows the source, and the orders CSV has the columns. Meta Pixel now sends ViewContent, AddToCart, InitiateCheckout and Purchase (Purchase fires on the order page for COD and online orders, once per order).
 
+## Admin and invoice (redesigned)
+- **Admin** (`/admin.html`): sidebar with Dashboard, Orders, Products, Coupons, Reviews, Messages, Subscribers. Orders can be searched and filtered, opened for details, marked shipped with a tracking number, and exported. Products open in an edit window with quick Live on/off switches. No new setup needed.
+- **Invoice** (`/invoice/<order ref>`): A4 print layout with GSTIN, amount in words, tax breakup (CGST/SGST or IGST), payment status, and the online-payment discount line. Shows HSN only if the `HSN` variable is set. The "confirm GST with your CA" reminder is no longer printed on the customer's copy: please still confirm `GST_RATE`, `HSN` and `SELLER_STATE` with your CA.
+
 ## Adding products
 Admin → Products. For sizes, create one product per size with the same `group` and different `size` (6 ml, 12 ml). The shop shows one card ("From ₹349") and the product page shows size buttons. Products with price 0 cannot be turned on. The seeded perfumes and gifts start off with price 0; set the real price, stock, photo and description first. "Coastal Reign" is only an example name: do a trademark search first.
 
