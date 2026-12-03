@@ -138,7 +138,7 @@ For the invoice tax breakup set `GST_RATE` (default 18), `HSN` and `SELLER_STATE
 - Orders: change the status to "shipped" and add the tracking number. The customer gets a shipped email automatically. Cancelling an order puts the stock back.
 
 ## M. Google visibility
-1. search.google.com/search-console → Add property → your domain → verify (Cloudflare DNS record).
+1. search.google.com/search-console → Add property → choose **URL prefix** → `https://yourdomain.com` → verify with the **HTML file** method. The file `google3713ec5272a81428.html` is already built in (`functions/google3713ec5272a81428.html.js`), so after deploying just open `https://yourdomain.com/google3713ec5272a81428.html` to confirm you see the verification text, then click Verify. Keep that file in place permanently, otherwise verification is lost. (Alternative: choose the Domain method and add the TXT record in Cloudflare DNS.)
 2. Sitemaps → submit `https://yourdomain.com/sitemap.xml`.
 3. Create a Google Business Profile for Itraveda, Lucknow if you have a shop address.
 
