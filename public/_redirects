@@ -1,0 +1,9 @@
+# Old static page addresses now go to the live pages
+/account.html /account 301
+/reset.html /account 301
+/checkout.html /checkout 301
+/contact.html /contact 301
+/privacy.html /privacy-policy 301
+/refund.html /refund-policy 301
+/shipping.html /shipping-policy 301
+/terms.html /terms 301

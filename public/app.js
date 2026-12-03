@@ -258,9 +258,30 @@ async function accountPage(el) {
   const [me, orders] = await Promise.all([api('me'), api('my-orders')]);
   if (me.error) { setToken(''); return authView(el, done); }
   const cls = s => ['paid', 'placed', 'shipped', 'delivered'].includes(s) ? 'ok' : ['cancelled', 'expired'].includes(s) ? 'bad' : '';
+  const today = new Date().toISOString().slice(0, 10), opt = (v, t) => `<option value="${v}"${me.gender === v ? ' selected' : ''}>${t}</option>`;
   el.innerHTML = `<div class="box" style="margin-top:0"><p style="margin:0"><b>${esc(me.name || 'Welcome')}</b><br><span class="muted">${esc(me.email)}</span></p><p style="margin:12px 0 0"><button class="btn ghost sm" id="lo">Sign out</button>${me.role === 'admin' ? ' <a class="btn sm" href="/admin.html">Admin panel</a>' : ''}</p></div>
-<h2 style="margin-top:28px">My orders</h2>${Array.isArray(orders) && orders.length ? orders.map(o => `<div class="ord"><div><b>${esc(o.no)}</b> <span class="pill ${cls(o.status)}">${esc(o.status)}</span><br><small class="muted">${esc(o.created)} UTC · ${JSON.parse(o.items).map(i => esc(i.n) + ' × ' + i.q).join(', ')}${o.track ? ' · Tracking: ' + esc(o.track) : ''}</small></div><div class="r"><b>${inr(o.total)}</b><br><a href="/order/${esc(o.ref)}" style="text-decoration:underline">View</a> · <a href="/invoice/${esc(o.ref)}" style="text-decoration:underline">Invoice</a></div></div>`).join('') : '<p class="muted">No orders yet.</p>'}`;
+<h2 style="margin-top:28px">My orders</h2>${Array.isArray(orders) && orders.length ? orders.map(o => `<div class="ord"><div><b>${esc(o.no)}</b> <span class="pill ${cls(o.status)}">${esc(o.status)}</span><br><small class="muted">${esc(o.created)} UTC · ${JSON.parse(o.items).map(i => esc(i.n) + ' × ' + i.q).join(', ')}${o.track ? ' · Tracking: ' + esc(o.track) : ''}</small></div><div class="r"><b>${inr(o.total)}</b><br><a href="/order/${esc(o.ref)}" style="text-decoration:underline">View</a> · <a href="/invoice/${esc(o.ref)}" style="text-decoration:underline">Invoice</a></div></div>`).join('') : '<p class="muted">No orders yet.</p>'}
+<h2 style="margin-top:28px">My details</h2>
+<div class="box" style="margin-top:12px"><form id="pf" novalidate><label>Full name<input name="name" maxlength="60" required value="${esc(me.name || '')}"></label>
+<div class="row2"><label>Gender<select name="gender" required><option value="">Select</option>${opt('male', 'Male')}${opt('female', 'Female')}${opt('other', 'Other')}</select></label><label>Date of birth<input name="dob" type="date" required max="${today}" min="1900-01-01" value="${esc(me.dob || '')}"></label></div>
+<label>Email<input value="${esc(me.email)}" disabled></label><button class="btn">Save details</button><p class="msg" role="alert"></p></form></div>
+<h2 style="margin-top:28px">Change password</h2>
+<div class="box" style="margin-top:12px"><form id="wf" novalidate><label>Current password<input name="current" type="password" autocomplete="current-password" required></label>
+<label>New password<input name="password" type="password" autocomplete="new-password" required><small>At least 8 characters, with a letter and a number. You will stay signed in here and be signed out on other devices.</small></label><button class="btn">Update password</button><p class="msg" role="alert"></p></form></div>`;
   $('#lo').onclick = () => { setToken(''); try { localStorage.removeItem('itr_name'); } catch { /* ignore */ } location.href = '/'; };
+  $('#pf').onsubmit = async e => {
+    e.preventDefault(); const f = e.target, btn = $('button.btn', f); btn.disabled = true;
+    const r = await api('profile', Object.fromEntries(new FormData(f))); btn.disabled = false;
+    if (r.error) return say(f, r.error);
+    try { localStorage.setItem('itr_name', r.name.split(' ')[0]); } catch { /* ignore */ }
+    say(f, 'Your details have been saved.', 1);
+  };
+  $('#wf').onsubmit = async e => {
+    e.preventDefault(); const f = e.target, btn = $('button.btn', f); btn.disabled = true;
+    const r = await api('password', Object.fromEntries(new FormData(f))); btn.disabled = false;
+    if (r.error) return say(f, r.error);
+    setToken(r.token, (me.name || me.email).split(' ')[0]); f.reset(); say(f, 'Password updated. Other devices have been signed out.', 1);
+  };
 }
 
 /* ---------- boot ---------- */

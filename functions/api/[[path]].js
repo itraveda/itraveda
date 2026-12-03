@@ -29,6 +29,10 @@ export async function onRequest(context) {
     me: tk ? await verify(tk, env.JWT_SECRET) : null
   };
   try {
+    if (c.me) { // a token issued before the last password change, or for a deleted user, is no longer valid
+      let u; try { u = await c.D.prepare('select role,pw_at from users where id=?').bind(c.me.id).first(); } catch { u = await c.D.prepare('select role from users where id=?').bind(c.me.id).first(); }
+      if (!u || (u.pw_at || 0) > (c.me.iat || 0)) c.me = null; else c.me.role = u.role;
+    }
     const h = ROUTES[key];
     if (h) return await h(c);
     if (path.startsWith('admin/')) {
@@ -69,6 +73,11 @@ async function human(c, b) {
 const SEC_FAIL = () => J({ error: 'Security check failed. Please refresh and try again.' }, 400);
 const lowerEmail = e => String(e || '').trim().toLowerCase();
 const GENDERS = ['male', 'female', 'other'];
+async function setPw(D, id, pw) {
+  const h = await hashPw(pw);
+  try { await D.prepare('update users set pw=?,pw_at=? where id=?').bind(h, Date.now(), id).run(); }
+  catch { await D.prepare('update users set pw=? where id=?').bind(h, id).run(); } // database not yet on migrate_v9
+}
 // Date of birth as YYYY-MM-DD: must be a real date, customer must be 13 to 110 years old (change 13 below if you want a different minimum).
 const dobOk = s => {
   if (!/^\d{4}-\d{2}-\d{2}$/.test(s)) return false;
@@ -134,7 +143,8 @@ async function notifyOrder(c, o) {
 async function restock(D, items) { for (const i of items) await D.prepare('update products set stock=stock+? where id=?').bind(i.q, i.id).run(); }
 
 async function expire(c) {
-  const { results } = await c.D.prepare("select id,ref,method,pay_id,items from orders where status='pending' and method!='cod' and created<datetime('now','-30 minutes') limit 20").all();
+  if (Math.random() < 0.05) { const t = Date.now(); await c.D.prepare('delete from rl where exp<?').bind(t).run(); await c.D.prepare('delete from otps where exp<?').bind(t).run(); } // housekeeping
+  const { results } = await c.D.prepare("select id,ref,method,pay_id,items,coupon,discount from orders where status='pending' and method!='cod' and created<datetime('now','-30 minutes') limit 20").all();
   for (const x of results) {
     try {
       let paid = false;
@@ -143,7 +153,7 @@ async function expire(c) {
       if (paid) { await markPaid(c, 'ref', x.ref); continue; }
     } catch { continue; } // gateway unreachable: leave it pending, try next time
     const r = await c.D.prepare("update orders set status='expired' where id=? and status='pending'").bind(x.id).run();
-    if (r.meta.changes) await restock(c.D, JSON.parse(x.items));
+    if (r.meta.changes) { await restock(c.D, JSON.parse(x.items)); if (x.coupon && x.discount) await c.D.prepare('update coupons set used=max(used-1,0) where code=?').bind(x.coupon).run(); }
   }
 }
 
@@ -177,11 +187,17 @@ async function createOrder(c) {
   // Free shipping is judged before the online-payment discount, so paying online never takes the order below the free-shipping line.
   const ship = sub - disc >= SITE.freeShipOver ? 0 : SITE.shipFee, off = prepaidOff(sub - disc, method), total = sub - disc - off + ship, ref = crypto.randomUUID(), utm = cleanUtm(b.utm);
 
+  // claim the coupon atomically so its max-use limit can never be exceeded; released again if the order fails
+  if (disc) {
+    const r = await D.prepare('update coupons set used=used+1 where code=? and (maxuse=0 or used<maxuse)').bind(cp.code).run();
+    if (!r.meta.changes) return J({ error: 'This coupon has been fully used' }, 400);
+  }
+  const unuse = () => disc ? D.prepare('update coupons set used=max(used-1,0) where code=?').bind(cp.code).run() : null;
   // reserve stock atomically (never goes below zero), undo on any failure
   const taken = [];
   for (const i of items) {
     const r = await D.prepare('update products set stock=stock-? where id=? and stock>=?').bind(i.q, i.id, i.q).run();
-    if (!r.meta.changes) { await restock(D, taken); return J({ error: `${i.n} just sold out. Please review your cart.` }, 400); }
+    if (!r.meta.changes) { await restock(D, taken); await unuse(); return J({ error: `${i.n} just sold out. Please review your cart.` }, 400); }
     taken.push(i);
   }
   let id;
@@ -189,9 +205,8 @@ async function createOrder(c) {
     const r = await D.prepare('insert into orders(ref,user_id,name,phone,email,addr,items,ship,total,method,status,discount,coupon,state,prepaid_off,utm) values(?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)')
       .bind(ref, c.me?.id || null, name, phone, email, addr, JSON.stringify(items), ship, total, method, method === 'cod' ? 'placed' : 'pending', disc, disc ? cp.code : '', state, off, utm).run();
     id = r.meta.last_row_id;
-  } catch (e) { await restock(D, taken); throw e; }
-  if (disc) await D.prepare('update coupons set used=used+1 where code=?').bind(cp.code).run();
-  const fail = async msg => { await D.prepare("update orders set status='cancelled' where id=?").bind(id).run(); await restock(D, items); return J({ error: msg }, 502); };
+  } catch (e) { await restock(D, taken); await unuse(); throw e; }
+  const fail = async msg => { await D.prepare("update orders set status='cancelled' where id=?").bind(id).run(); await restock(D, items); await unuse(); return J({ error: msg }, 502); };
 
   if (method === 'cod') { await notifyOrder(c, { id, ref, name, phone, email, addr, state, items: JSON.stringify(items), ship, total, method, discount: disc, coupon: disc ? cp.code : '' }); return J({ ref }); }
   try {
@@ -201,7 +216,7 @@ async function createOrder(c) {
       await D.prepare('update orders set pay_id=? where id=?').bind(x.id, id).run();
       return J({ ref, key: env.RZP_KEY, oid: x.id, amount: total * 100 });
     }
-    const x = await (await fetch(cfBase(env) + '/orders', { method: 'POST', headers: { ...cfHeaders(env), 'content-type': 'application/json' }, body: JSON.stringify({ order_id: ref, order_amount: total, order_currency: 'INR', customer_details: { customer_id: 'c' + id, customer_phone: phone, customer_name: name, customer_email: email || 'guest@itraveda.in' }, order_meta: { return_url: c.origin + '/api/cf?ref=' + ref } }) })).json();
+    const x = await (await fetch(cfBase(env) + '/orders', { method: 'POST', headers: { ...cfHeaders(env), 'content-type': 'application/json' }, body: JSON.stringify({ order_id: ref, order_amount: total, order_currency: 'INR', customer_details: { customer_id: 'c' + id, customer_phone: phone, customer_name: name, customer_email: email || 'guest@' + new URL(c.origin).hostname }, order_meta: { return_url: c.origin + '/api/cf?ref=' + ref } }) })).json();
     if (!x.payment_session_id) return fail('Could not start the payment. Please try again or choose another method.');
     return J({ ref, session: x.payment_session_id, mode: env.CF_ENV === 'sandbox' ? 'sandbox' : 'production' });
   } catch { return fail('Payment service is unreachable. Please try again.'); }
@@ -223,6 +238,25 @@ const ROUTES = {
     return J((await c.D.prepare('select id,ref,total,status,created,items,track from orders where user_id=? order by id desc limit 100').bind(c.me.id).all()).results.map(o => ({ ...o, no: orderNo(o.id) })));
   },
 
+  'POST profile': async c => {
+    if (!c.me) return J({ error: 'auth' }, 401);
+    const b = await c.body(), name = clean(b.name, 60), gender = String(b.gender || '').toLowerCase(), dob = String(b.dob || '').trim();
+    if (name.length < 2) return J({ error: 'Please enter your name' }, 400);
+    if (!GENDERS.includes(gender)) return J({ error: 'Please select your gender' }, 400);
+    if (!dobOk(dob)) return J({ error: 'Please enter a valid date of birth' }, 400);
+    await c.D.prepare('update users set name=?,gender=?,dob=? where id=?').bind(name, gender, dob, c.me.id).run();
+    return J({ ok: 1, name });
+  },
+  'POST password': async c => {
+    if (!c.me) return J({ error: 'auth' }, 401);
+    if (!await limit(c, 'pw:' + c.me.id, 8, 900)) return TOO_MANY();
+    const b = await c.body(), u = await c.D.prepare('select id,email,pw,role from users where id=?').bind(c.me.id).first();
+    if (!u || !await checkPw(String(b.current || ''), u.pw)) return J({ error: 'Your current password is wrong' }, 400);
+    if (!strongPw(b.password)) return J({ error: 'Password needs 8+ characters with at least one letter and one number' }, 400);
+    await setPw(c.D, u.id, b.password);
+    c.wait(mail(c.env, { to: u.email, subject: 'Your Itraveda password was changed', html: passwordChangedMail(c.origin) }));
+    return J({ ok: 1, token: await sign({ id: u.id, role: u.role }, c.S) }); // other devices are signed out, this one stays signed in
+  },
   'POST otp': otpSend,
   'POST signup': async c => {
     const b = await c.body(), email = lowerEmail(b.email), name = clean(b.name, 60);
@@ -242,7 +276,9 @@ const ROUTES = {
     if (await c.D.prepare('select 1 from users where lower(email)=?').bind(email).first()) return J({ error: 'This email is already registered. Please sign in.' }, 400);
     // Only an email-verified sign-up can become admin.
     const role = verified && c.env.ADMIN_EMAIL && email === lowerEmail(c.env.ADMIN_EMAIL) ? 'admin' : 'user';
-    const r = await c.D.prepare('insert into users(email,name,pw,role,gender,dob) values(?,?,?,?,?,?)').bind(email, name, await hashPw(b.password), role, gender, dob).run();
+    const pwh = await hashPw(b.password); let r;
+    try { r = await c.D.prepare("insert into users(email,name,pw,role,gender,dob,created) values(?,?,?,?,?,?,datetime('now'))").bind(email, name, pwh, role, gender, dob).run(); }
+    catch { r = await c.D.prepare('insert into users(email,name,pw,role,gender,dob) values(?,?,?,?,?,?)').bind(email, name, pwh, role, gender, dob).run(); }
     c.wait(mail(c.env, { to: email, subject: 'Welcome to Itraveda', html: welcomeMail(name, c.origin) }));
     return J({ token: await sign({ id: r.meta.last_row_id, role }, c.S), user: { email, name, role } });
   },
@@ -260,12 +296,13 @@ const ROUTES = {
     if (!await limit(c, 'reset:' + c.ip, 10, 3600)) return TOO_MANY();
     const u = await c.D.prepare('select id from users where lower(email)=?').bind(email).first();
     if (!u || !await otpCheck(c, email, 'reset', b.code)) return J({ error: 'The code is wrong or expired. Request a new one.' }, 400);
-    await c.D.prepare('update users set pw=? where id=?').bind(await hashPw(b.password), u.id).run();
+    await setPw(c.D, u.id, b.password);
     c.wait(mail(c.env, { to: email, subject: 'Your Itraveda password was changed', html: passwordChangedMail(c.origin) }));
     return J({ ok: 1 });
   },
 
   'POST coupon': async c => {
+    if (!await limit(c, 'cpn:' + c.ip, 40, 3600)) return TOO_MANY();
     const b = await c.body(), { disc, err } = await couponCheck(c.D, b.code, Math.max(0, +b.subtotal || 0));
     return err ? J({ error: err }, 400) : J({ ok: 1, discount: disc });
   },
@@ -357,6 +394,7 @@ const ADMIN = {
   },
   'GET coupons': async c => J((await c.D.prepare('select * from coupons').all()).results),
   'GET reviews': async c => J((await c.D.prepare('select r.*,p.name pn from reviews r join products p on p.id=r.product_id where approved=0 order by r.id desc').all()).results),
+  'GET customers': async c => J((await c.D.prepare(`select u.id,u.name,u.email,u.gender,u.dob,u.role,(select count(*) from orders o where o.user_id=u.id and o.status in ${OK_STATUS}) orders,(select coalesce(sum(total),0) from orders o where o.user_id=u.id and o.status in ${OK_STATUS}) spent from users u order by u.id desc limit 1000`).all()).results),
   'GET messages': async c => J((await c.D.prepare('select * from messages order by id desc limit 50').all()).results),
   'GET subscribers': async c => J((await c.D.prepare('select email,created from subscribers order by created desc').all()).results),
 
@@ -378,7 +416,7 @@ const ADMIN = {
     if (b.status != null && !STATUSES.includes(b.status)) return J({ error: 'Invalid status' }, 400);
     const st = b.status ?? old.status;
     if (['cancelled', 'expired'].includes(old.status) && st !== old.status) return J({ error: 'Cancelled or expired orders cannot be reopened. Ask the customer to order again.' }, 400);
-    if (st === 'cancelled' && old.status !== 'cancelled') await restock(c.D, JSON.parse(old.items));
+    if (st === 'cancelled' && old.status !== 'cancelled') { await restock(c.D, JSON.parse(old.items)); if (old.coupon && old.discount) await c.D.prepare('update coupons set used=max(used-1,0) where code=?').bind(old.coupon).run(); }
     await c.D.prepare('update orders set status=?,track=? where id=?').bind(st, b.track != null ? clean(b.track, 60) : old.track, id).run();
     if (st === 'shipped' && old.status !== 'shipped') {
       const o = { ...old, status: st, track: b.track != null ? clean(b.track, 60) : old.track };

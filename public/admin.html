@@ -242,14 +242,14 @@ const cell = v => '"' + (/^[=+\-@\t\r]/.test(String(v ?? '')) ? "'" : '') + Stri
 function download(name, rows) { const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob(['\ufeff' + rows.map(r => r.map(cell).join(',')).join('\n')], { type: 'text/csv' })); a.download = name; a.click(); }
 
 /* ---------- data ---------- */
-const S = { stats: { days: [] }, orders: [], products: [], coupons: [], reviews: [], messages: [], subs: [], report: [] };
+const S = { stats: { days: [] }, orders: [], products: [], coupons: [], reviews: [], messages: [], subs: [], cust: [], report: [] };
 const U = o => jparse(o.utm || '{}', {});
 const src = o => { const u = U(o); return [u.utm_source, u.utm_campaign || u.campaign_id, u.ad_id && 'ad ' + u.ad_id].filter(Boolean).join(' · '); };
 async function load() {
-  const keys = ['stats', 'orders', 'report', 'reviews', 'coupons', 'messages', 'products', 'subscribers'];
-  const [stats, orders, report, reviews, coupons, messages, products, subs] = await Promise.all(keys.map(k => api('admin/' + k)));
+  const keys = ['stats', 'orders', 'report', 'reviews', 'coupons', 'messages', 'products', 'subscribers', 'customers'];
+  const [stats, orders, report, reviews, coupons, messages, products, subs, cust] = await Promise.all(keys.map(k => api('admin/' + k)));
   if (stats.error) return false;
-  Object.assign(S, { stats, orders: arr(orders), report: arr(report), reviews: arr(reviews), coupons: arr(coupons), messages: arr(messages), products: arr(products), subs: arr(subs) });
+  Object.assign(S, { stats, orders: arr(orders), report: arr(report), reviews: arr(reviews), coupons: arr(coupons), messages: arr(messages), products: arr(products), subs: arr(subs), cust: arr(cust) });
   return true;
 }
 const reloadOrders = async () => { const [o, s] = await Promise.all([api('admin/orders'), api('admin/stats')]); S.orders = arr(o); if (!s.error) S.stats = s; };
@@ -263,9 +263,10 @@ const NAV = [
   ['coupons', 'Coupons', ic('<path d="M3 9a2 2 0 0 0 0 6v3h18v-3a2 2 0 0 1 0-6V6H3v3Z"/><path d="M14 6v12" stroke-dasharray="2 2"/>')],
   ['reviews', 'Reviews', ic('<path d="m12 3 2.7 5.8 6.3.8-4.6 4.4 1.2 6.3L12 17.2 6.4 20.3l1.2-6.3L3 9.6l6.3-.8L12 3Z"/>')],
   ['messages', 'Messages', ic('<rect x="3" y="5" width="18" height="14" rx="2"/><path d="m3 7 9 6 9-6"/>')],
+  ['cust', 'Customers', ic('<circle cx="12" cy="8" r="4"/><path d="M4 21c1-5 4-7 8-7s7 2 8 7"/>')],
   ['subs', 'Subscribers', ic('<circle cx="9" cy="8" r="4"/><path d="M2 21c1-4 4-6 7-6s6 2 7 6"/><path d="M17 4a4 4 0 0 1 0 8M22 21c-.5-3-2-5-4-5.8"/>')]
 ];
-const TITLES = { dash: 'Dashboard', orders: 'Orders', products: 'Products', coupons: 'Coupons', reviews: 'Reviews', messages: 'Messages', subs: 'Subscribers' };
+const TITLES = { dash: 'Dashboard', orders: 'Orders', products: 'Products', coupons: 'Coupons', reviews: 'Reviews', messages: 'Messages', cust: 'Customers', subs: 'Subscribers' };
 const toShip = () => S.orders.filter(o => ['placed', 'paid'].includes(o.status));
 const badge = { orders: () => toShip().length, reviews: () => S.reviews.length };
 
@@ -408,8 +409,23 @@ function subs() {
   return `<div class="bar"><span class="grow"><b>${S.subs.length}</b> subscribers</span><button class="btn ghost sm" data-a="exps">Export CSV</button></div><div class="tw"><table class="tbl"><tr><th>Email</th><th>Joined</th></tr>${S.subs.slice(0, 200).map(s => `<tr><td>${x(s.email)}</td><td>${when(s.created)}</td></tr>`).join('') || '<tr><td colspan="2" class="empty">No subscribers yet</td></tr>'}</table></div>${S.subs.length > 200 ? '<p class="hint">Showing the latest 200. Export the CSV for everyone.</p>' : ''}`;
 }
 
-const V = { dash, orders, products, coupons, reviews, messages, subs };
+/* ---------- customers (name, gender, date of birth from sign-up) ---------- */
+const CS = { q: '', b: 0 };
+const dobTxt = d => /^\d{4}-\d\d-\d\d$/.test(d || '') ? d.slice(8) + '-' + d.slice(5, 7) + '-' + d.slice(0, 4) : '';
+const bdayNow = c => /^\d{4}-\d\d-\d\d$/.test(c.dob || '') && +c.dob.slice(5, 7) === new Date().getMonth() + 1;
+const custRows = () => { const q = CS.q.trim().toLowerCase(); return S.cust.filter(c => (!q || String(c.name || '').toLowerCase().includes(q) || String(c.email || '').toLowerCase().includes(q)) && (!CS.b || bdayNow(c))); };
+function cust() {
+  return `<div class="bar"><input id="cq" placeholder="Search name or email" value="${x(CS.q)}" style="max-width:260px"><label style="display:flex;gap:6px;align-items:center;margin:0"><input type="checkbox" id="cb" ${CS.b ? 'checked' : ''}> Birthday this month</label><span class="grow" id="cn"></span><button class="btn ghost sm" data-a="expc">Export CSV</button></div><div class="tw" id="ct"></div>`;
+}
+function drawCust() {
+  const r = custRows();
+  $('#cn').innerHTML = `<b>${r.length}</b> customers`;
+  $('#ct').innerHTML = `<table class="tbl"><tr><th>Name</th><th>Email</th><th>Gender</th><th>Date of birth</th><th>Orders</th><th>Spent</th></tr>${r.slice(0, 300).map(c => `<tr><td>${x(c.name)}${c.role === 'admin' ? ' <small>(admin)</small>' : ''}</td><td>${x(c.email)}</td><td>${x(c.gender)}</td><td>${bdayNow(c) ? '🎂 ' : ''}${x(dobTxt(c.dob))}</td><td>${c.orders}</td><td>${inr(c.spent)}</td></tr>`).join('') || '<tr><td colspan="6" class="empty">No customers found</td></tr>'}</table>`;
+}
+
+const V = { dash, orders, products, coupons, reviews, messages, cust, subs };
 const AFTER = {
+  cust: () => { drawCust(); $('#cq').oninput = e => { CS.q = e.target.value; drawCust(); }; $('#cb').onchange = e => { CS.b = e.target.checked ? 1 : 0; drawCust(); }; },
   orders: () => { drawOrders(); $('#oq').oninput = e => { OS.q = e.target.value; drawOrders(); }; },
   products: () => { drawProducts(); $('#pq').oninput = e => { PS.q = e.target.value; drawProducts(); }; }
 };
@@ -427,6 +443,7 @@ document.addEventListener('click', async e => {
   else if (act === 'ofil') { OS.f = a.dataset.k; drawOrders(); }
   else if (act === 'goship') { OS.f = 'ship'; }
   else if (act === 'expo') exportOrders();
+  else if (act === 'expc') download('customers.csv', [['name', 'email', 'gender', 'date_of_birth', 'orders', 'spent'], ...custRows().map(c => [c.name, c.email, c.gender, c.dob, c.orders, c.spent])]);
   else if (act === 'exps') download('subscribers.csv', [['email', 'joined'], ...S.subs.map(s => [s.email, s.created])]);
   else if (act === 'trk') setStatus(id, null, $('#trk' + id).value, 'Tracking saved');
   else if (act === 'shipit') setStatus(id, 'shipped', $('#trk' + id).value, 'Marked as shipped');

@@ -15,8 +15,8 @@ Payments: Razorpay, Cashfree and Cash on Delivery. The whole site is in English;
 2. `npx wrangler d1 create itraveda-db`, then paste the `database_id` into `wrangler.toml`
 3. **New database:** run these in order  
    `npx wrangler d1 execute itraveda-db --remote --file=schema.sql`  
-   then `migrate_v2.sql` … `migrate_v8.sql` (in order), and `products_seed.sql` (same command, different file).  
-   **Existing database already on v7:** run only `migrate_v8.sql` (before deploying this version). **Existing database on v6:** run `migrate_v7.sql` then `migrate_v8.sql`. **Existing database from the old site:** run `migrate_v6.sql`, then `migrate_v7.sql`. It adds the new tables and converts the old Hindi categories and descriptions to English.
+   then `migrate_v2.sql` … `migrate_v9.sql` (in order), and `products_seed.sql` (same command, different file).  
+   **Existing database already on v7:** run `migrate_v8.sql` then `migrate_v9.sql` (before deploying this version). **Existing database on v6:** run `migrate_v7.sql`, `migrate_v8.sql`, `migrate_v9.sql`. If you already ran `migrate_v8.sql`, run only `migrate_v9.sql`. **Existing database from the old site:** run `migrate_v6.sql`, then `migrate_v7.sql`. It adds the new tables and converts the old Hindi categories and descriptions to English.
 4. Push to GitHub. Cloudflare → Workers & Pages → Create → Pages → connect the repo. Build command empty, output directory `public`.
 5. Pages → Settings → Bindings: D1 `DB` = itraveda-db.
 6. Pages → Settings → Variables and Secrets:
@@ -70,6 +70,16 @@ Admin → Products. For sizes, create one product per size with the same `group`
 - Online orders not paid within 30 minutes expire and stock returns; a late payment moves them back to paid.
 - The checkout page shows prices from the database, and the server recomputes everything when the order is placed.
 - To force browsers to reload CSS/JS after you change them, bump `VER` in `lib/layout.js`.
+
+## v12: audit fixes and account upgrades
+- **Fixed:** a coupon's max-use limit could be exceeded by simultaneous orders; it is now claimed atomically and released again if the order fails, expires or is cancelled in Admin.
+- **Fixed:** changing or resetting a password now signs out every other device (old sign-in tokens stop working). The role is also read fresh from the database on every request.
+- **Fixed:** the coupon checker had no rate limit (codes could be guessed); old Hindi static pages (`/account.html`, `/reset.html`, `/privacy.html` …) that still pointed to removed endpoints and outdated policy text are removed and redirect to the live pages (`public/_redirects`).
+- **Fixed:** Cashfree guest email used a wrong domain; it now uses your own domain. Expired rate-limit and OTP rows are cleaned up automatically.
+- **New, My account:** customers can edit name, gender and date of birth, and change their password (current password required).
+- **New, Admin → Customers:** name, email, gender, date of birth, orders and total spent, search, a "Birthday this month" filter (use it for birthday offers) and CSV export.
+- **Headers:** HSTS added; CSS/JS cached for a week (the `?v=` number in `lib/layout.js` busts the cache).
+- Needs `migrate_v9.sql`. Until it is run the site still works, but password changes will not sign out other devices and the sign-up date is not saved.
 
 ## v11: account emails, gender and date of birth
 - **Sign-up** now asks for full name, email, gender (Male / Female / Other), date of birth (13+ years; change the `13` in `dobOk` in `functions/api/[[path]].js` if you want another minimum) and password, then a 6-digit email code. Needs `migrate_v8.sql` **before** you deploy, otherwise sign-up fails.
