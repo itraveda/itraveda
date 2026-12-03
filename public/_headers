@@ -2,3 +2,9 @@
   X-Content-Type-Options: nosniff
   X-Frame-Options: DENY
   Referrer-Policy: strict-origin-when-cross-origin
+  Permissions-Policy: camera=(), microphone=(), geolocation=()
+/admin.html
+  X-Robots-Tag: noindex, nofollow
+  Cache-Control: no-store
+/favicon.svg
+  Cache-Control: public, max-age=86400

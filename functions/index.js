@@ -1,5 +1,2 @@
-import{page,card}from'../lib/util.js';
-export async function onRequest({env,request}){const{results:r}=await env.DB.prepare("select *,min(price) price from products where active=1 group by coalesce(nullif(grp,''),id) order by id").all();
-return page('Itraveda | Buy Attar & Perfume Online in India | अभिमंत्रित इत्र, लखनऊ','Buy authentic Indian attar, oud and perfumes online from Lucknow. लखनऊ का Itraveda: संकल्प कलेक्शन के अभिमंत्रित इत्र, बेला, चमेली, खस जैसे पारंपरिक इत्र और परफ्यूम। पूरे भारत में डिलीवरी।',
-`<section class="hero"><h1>Itraveda: हर बूँद में परंपरा</h1><p>Tradition in Every Drop · Authentic Indian Attar &amp; Perfumes from Lucknow, since 2025</p><a class="btn" href="#shop">इत्र देखें</a></section><section id="shop"><h2>संकल्प कलेक्शन और पारंपरिक इत्र · Sankalp &amp; Traditional Attar</h2><div class="grid">${r.map(card).join('')}</div></section><section class="story"><h2>हमारी कहानी</h2><p>हमारे यहाँ इत्र सिर्फ़ खुशबू नहीं, स्वागत, पूजा और यादों का हिस्सा है। लखनऊ में 2025 से Itraveda इसी परंपरा को आगे बढ़ा रहा है। अब वही अनुभव आपके घर तक।</p></section>`,
-{'@context':'https://schema.org','@type':'Organization',name:'Itraveda',url:new URL(request.url).origin,slogan:'Tradition in Every Drop'},new URL(request.url).origin+'/')}
+import { home } from '../lib/pages.js';
+export const onRequest = ctx => home(ctx);

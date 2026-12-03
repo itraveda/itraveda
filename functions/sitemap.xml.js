@@ -1,2 +1,9 @@
-export async function onRequest({env,request}){const o=new URL(request.url).origin,{results:r}=await env.DB.prepare('select slug from products where active=1').all();
-return new Response(`<?xml version="1.0" encoding="UTF-8"?><urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9"><url><loc>${o}/</loc></url><url><loc>${o}/collection/sankalp</loc></url>${['privacy','terms','shipping','refund','contact'].map(k=>`<url><loc>${o}/${k}.html</loc></url>`).join('')}<url><loc>${o}/collection/traditional</loc></url><url><loc>${o}/collection/perfume</loc></url><url><loc>${o}/collection/gift</loc></url>${r.map(p=>`<url><loc>${o}/product/${p.slug}</loc></url>`).join('')}</urlset>`,{headers:{'content-type':'application/xml'}})}
+import { CATS, siteOrigin } from '../lib/site.js';
+
+export async function onRequest({ env, request }) {
+  const o = siteOrigin(env, request);
+  const { results } = await env.DB.prepare('select slug from products where active=1 and price>0').all();
+  const urls = ['/', '/shop', ...Object.keys(CATS).map(k => '/collection/' + k), '/about', '/faq', '/contact', '/shipping-policy', '/refund-policy', '/privacy-policy', '/terms', ...results.map(p => '/product/' + p.slug)];
+  const xml = `<?xml version="1.0" encoding="UTF-8"?><urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">${urls.map(u => `<url><loc>${o}${u}</loc></url>`).join('')}</urlset>`;
+  return new Response(xml, { headers: { 'content-type': 'application/xml', 'cache-control': 'public,max-age=3600' } });
+}
