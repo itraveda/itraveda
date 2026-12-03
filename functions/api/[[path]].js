@@ -1,5 +1,5 @@
 import { J, mail, mailOn, hashPw, checkPw, sign, verify, hmacHex, safeEq, emailOk, cleanPhone, phoneOk, strongPw, rand6, esc } from '../../lib/util.js';
-import { SITE, siteOrigin, orderNo } from '../../lib/site.js';
+import { SITE, siteOrigin, orderNo, prepaidOff } from '../../lib/site.js';
 import { otpMail, customerOrderMail, adminOrderMail, shippedMail } from '../../lib/mails.js';
 
 const STATUSES = ['pending', 'placed', 'paid', 'shipped', 'delivered', 'cancelled', 'expired'];
@@ -7,6 +7,13 @@ const OK_STATUS = "('paid','placed','shipped','delivered')";
 const clean = (s, n) => String(s ?? '').replace(/[\u0000-\u001f]/g, ' ').trim().slice(0, n);
 const cfBase = env => env.CF_ENV === 'sandbox' ? 'https://sandbox.cashfree.com/pg' : 'https://api.cashfree.com/pg';
 const cfHeaders = env => ({ 'x-client-id': env.CF_ID, 'x-client-secret': env.CF_SECRET, 'x-api-version': '2023-08-01' });
+// Ad-tracking parameters saved by the browser (utm_*, campaign_id, ad_id ...). Only these keys are kept.
+const UTM_KEYS = ['utm_source', 'utm_medium', 'utm_campaign', 'utm_content', 'utm_term', 'campaign_id', 'adset_id', 'ad_id', 'fbclid'];
+const cleanUtm = u => {
+  if (!u || typeof u !== 'object') return '';
+  const o = {}; for (const k of UTM_KEYS) { const v = clean(u[k], 120); if (v) o[k] = v; }
+  return Object.keys(o).length ? JSON.stringify(o) : '';
+};
 const rzpAuth = env => 'Basic ' + btoa(env.RZP_KEY + ':' + env.RZP_SECRET);
 
 export async function onRequest(context) {
@@ -155,7 +162,8 @@ async function createOrder(c) {
   for (const p of ps) { const q = want.get(p.id); if (p.stock < q) return J({ error: `Only ${Math.max(p.stock, 0)} left of ${p.name}${p.size ? ' ' + p.size : ''}` }, 400); sub += p.price * q; items.push({ id: p.id, n: p.name + (p.size ? ' ' + p.size : ''), q, p: p.price }); }
   const { cp, disc = 0, err } = await couponCheck(D, b.coupon, sub);
   if (err) return J({ error: err }, 400);
-  const ship = sub - disc >= SITE.freeShipOver ? 0 : SITE.shipFee, total = sub - disc + ship, ref = crypto.randomUUID();
+  // Free shipping is judged before the online-payment discount, so paying online never takes the order below the free-shipping line.
+  const ship = sub - disc >= SITE.freeShipOver ? 0 : SITE.shipFee, off = prepaidOff(sub - disc, method), total = sub - disc - off + ship, ref = crypto.randomUUID(), utm = cleanUtm(b.utm);
 
   // reserve stock atomically (never goes below zero), undo on any failure
   const taken = [];
@@ -166,14 +174,14 @@ async function createOrder(c) {
   }
   let id;
   try {
-    const r = await D.prepare('insert into orders(ref,user_id,name,phone,email,addr,items,ship,total,method,status,discount,coupon,state) values(?,?,?,?,?,?,?,?,?,?,?,?,?,?)')
-      .bind(ref, c.me?.id || null, name, phone, email, addr, JSON.stringify(items), ship, total, method, method === 'cod' ? 'placed' : 'pending', disc, disc ? cp.code : '', state).run();
+    const r = await D.prepare('insert into orders(ref,user_id,name,phone,email,addr,items,ship,total,method,status,discount,coupon,state,prepaid_off,utm) values(?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)')
+      .bind(ref, c.me?.id || null, name, phone, email, addr, JSON.stringify(items), ship, total, method, method === 'cod' ? 'placed' : 'pending', disc, disc ? cp.code : '', state, off, utm).run();
     id = r.meta.last_row_id;
   } catch (e) { await restock(D, taken); throw e; }
   if (disc) await D.prepare('update coupons set used=used+1 where code=?').bind(cp.code).run();
   const fail = async msg => { await D.prepare("update orders set status='cancelled' where id=?").bind(id).run(); await restock(D, items); return J({ error: msg }, 502); };
 
-  if (method === 'cod') { await notifyOrder(c, { id, ref, name, phone, email, addr, state, items: JSON.stringify(items), ship, total, method }); return J({ ref }); }
+  if (method === 'cod') { await notifyOrder(c, { id, ref, name, phone, email, addr, state, items: JSON.stringify(items), ship, total, method, discount: disc, coupon: disc ? cp.code : '' }); return J({ ref }); }
   try {
     if (method === 'razorpay') {
       const x = await (await fetch('https://api.razorpay.com/v1/orders', { method: 'POST', headers: { authorization: rzpAuth(env), 'content-type': 'application/json' }, body: JSON.stringify({ amount: total * 100, currency: 'INR', receipt: ref.slice(0, 30) }) })).json();
@@ -189,7 +197,7 @@ async function createOrder(c) {
 
 // ---------------------------------------------------------------- public routes
 const ROUTES = {
-  'GET products': async c => J((await c.D.prepare('select id,slug,name,tagline,category,price,stock,img,grp,size from products where active=1 and price>0').all()).results, 200, { 'cache-control': 'public,max-age=60' }),
+  'GET products': async c => J((await c.D.prepare('select id,slug,name,name_hi,tagline,category,scent,price,stock,img,grp,size from products where active=1 and price>0').all()).results, 200, { 'cache-control': 'public,max-age=60' }),
 
   'GET config': async c => J({ ts: c.env.TURNSTILE_SITEKEY || '' }, 200, { 'cache-control': 'public,max-age=300' }),
 
@@ -365,10 +373,10 @@ const ADMIN = {
     if (!slug || !clean(b.name, 80) || !(price >= 0) || !(stock >= 0)) return J({ error: 'Name, slug, price and stock are required (numbers cannot be negative)' }, 400);
     const active = b.active == 0 ? 0 : 1;
     if (active && price <= 0) return J({ error: 'Set a price above 0 before turning a product on' }, 400);
-    const a = [slug, clean(b.name, 80), clean(b.tagline, 160), clean(b.category, 60), price, stock, clean(b.img, 300), clean(b.desc, 2000), active, clean(b.grp, 60), clean(b.size, 30)];
+    const a = [slug, clean(b.name, 80), clean(b.tagline, 160), clean(b.category, 60), price, stock, clean(b.img, 300), clean(b.desc, 2000), active, clean(b.grp, 60), clean(b.size, 30), clean(b.name_hi, 80), clean(b.notes, 200), clean(b.intent, 160), clean(b.scent, 20)];
     try {
-      if (b.id) await c.D.prepare('update products set slug=?,name=?,tagline=?,category=?,price=?,stock=?,img=?,desc=?,active=?,grp=?,size=? where id=?').bind(...a, +b.id).run();
-      else await c.D.prepare('insert into products(slug,name,tagline,category,price,stock,img,desc,active,grp,size) values(?,?,?,?,?,?,?,?,?,?,?)').bind(...a).run();
+      if (b.id) await c.D.prepare('update products set slug=?,name=?,tagline=?,category=?,price=?,stock=?,img=?,desc=?,active=?,grp=?,size=?,name_hi=?,notes=?,intent=?,scent=? where id=?').bind(...a, +b.id).run();
+      else await c.D.prepare('insert into products(slug,name,tagline,category,price,stock,img,desc,active,grp,size,name_hi,notes,intent,scent) values(?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)').bind(...a).run();
     } catch (e) { return J({ error: /UNIQUE/i.test(String(e)) ? 'That slug is already used by another product' : 'Could not save the product' }, 400); }
     return J({ ok: 1 });
   }

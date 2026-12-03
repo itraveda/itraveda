@@ -15,8 +15,8 @@ Payments: Razorpay, Cashfree and Cash on Delivery. The whole site is in English;
 2. `npx wrangler d1 create itraveda-db`, then paste the `database_id` into `wrangler.toml`
 3. **New database:** run these in order  
    `npx wrangler d1 execute itraveda-db --remote --file=schema.sql`  
-   then `migrate_v2.sql`, `migrate_v3.sql`, `migrate_v4.sql`, `migrate_v5.sql`, `migrate_v6.sql`, and `products_seed.sql` (same command, different file).  
-   **Existing database (already running the old site):** run only `migrate_v6.sql`. It adds the new tables and converts the old Hindi categories and descriptions to English.
+   then `migrate_v2.sql`, `migrate_v3.sql`, `migrate_v4.sql`, `migrate_v5.sql`, `migrate_v6.sql`, `migrate_v7.sql`, and `products_seed.sql` (same command, different file).  
+   **Existing database already on v6:** run only `migrate_v7.sql` (before deploying this version). **Existing database from the old site:** run `migrate_v6.sql`, then `migrate_v7.sql`. It adds the new tables and converts the old Hindi categories and descriptions to English.
 4. Push to GitHub. Cloudflare → Workers & Pages → Create → Pages → connect the repo. Build command empty, output directory `public`.
 5. Pages → Settings → Bindings: D1 `DB` = itraveda-db.
 6. Pages → Settings → Variables and Secrets:
@@ -31,6 +31,7 @@ Payments: Razorpay, Cashfree and Cash on Delivery. The whole site is in English;
 | `CF_ID`, `CF_SECRET`, `CF_ENV` | Cashfree (`CF_ENV=sandbox` for testing) |
 | `BIZ_NAME`, `BIZ_ADDR`, `GSTIN`, `SUPPORT_EMAIL`, `SUPPORT_PHONE`, `WHATSAPP` | shown on invoices, contact page and footer (WhatsApp as `919XXXXXXXXX`) |
 | `GST_RATE`, `HSN`, `SELLER_STATE` | invoice tax breakup (confirm with your CA) |
+| `SUPPORT_HOURS` | e.g. `10 am – 7 pm, Mon–Sat`; shown in the product-page trust block |
 | `GA_ID`, `PIXEL_ID` | Google Analytics 4, Meta Pixel (optional) |
 | `TURNSTILE_SITEKEY`, `TURNSTILE_SECRET` | spam protection (optional; set both or neither) |
 
@@ -42,6 +43,12 @@ Payments: Razorpay, Cashfree and Cash on Delivery. The whole site is in English;
 10. **Razorpay webhook:** Dashboard → Webhooks → `https://yourdomain.com/api/rzp-webhook`, event `payment.captured`, same secret as `RZP_WEBHOOK_SECRET`.
 
 Local test: copy `.dev.vars.example` to `.dev.vars`, then `npm run dev`.
+
+## v10: conversion features
+- **Online-payment discount:** `SITE.prepaid` in `lib/site.js` (`flat: 30` rupees, or set `pct: 3` for a percentage; both 0 = off). It applies to Razorpay/Cashfree orders only, after any coupon. The server calculates it again when the order is placed. Free shipping is judged before this discount.
+- **Notes, scent, when-to-wear, Hindi name:** new fields in Admin → Products. Cards and product pages show only what is filled in. Notes are empty on purpose: fill them only from your manufacturer or batch sheet.
+- **Gift box & pouch:** `migrate_v7.sql` adds a hidden product "Gift box & pouch" (price 0). Set its real price in Admin and the add-on appears in the cart and on product pages.
+- **Ad tracking:** the browser saves `utm_*`, `campaign_id`, `ad_id`, `fbclid` from the ad link (30 days) and sends them with the order. Admin → Orders shows the source, and the orders CSV has the columns. Meta Pixel now sends ViewContent, AddToCart, InitiateCheckout and Purchase (Purchase fires on the order page for COD and online orders, once per order).
 
 ## Adding products
 Admin → Products. For sizes, create one product per size with the same `group` and different `size` (6 ml, 12 ml). The shop shows one card ("From ₹349") and the product page shows size buttons. Products with price 0 cannot be turned on. The seeded perfumes and gifts start off with price 0; set the real price, stock, photo and description first. "Coastal Reign" is only an example name: do a trademark search first.

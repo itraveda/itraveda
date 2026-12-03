@@ -14,6 +14,15 @@ const setToken = (t, name) => { try { t ? localStorage.setItem('itr_t', t) : loc
 const safeNext = () => { const n = new URLSearchParams(location.search).get('next') || ''; return /^\/[^/\\]/.test(n) ? n : '/account'; };
 const load = (src, ok) => new Promise((res, rej) => { const s = document.createElement('script'); s.src = src; s.onload = () => { ok && ok(); res(); }; s.onerror = rej; document.head.append(s); });
 
+/* ---------- ad tracking: remember where the visitor came from (last ad click, 30 days) ---------- */
+const UTM_KEYS = ['utm_source', 'utm_medium', 'utm_campaign', 'utm_content', 'utm_term', 'campaign_id', 'adset_id', 'ad_id', 'fbclid'];
+(() => { const q = new URLSearchParams(location.search), got = {}; UTM_KEYS.forEach(k => { const v = q.get(k); if (v) got[k] = v.slice(0, 120); }); if (Object.keys(got).length) store.set('itr_utm', { d: got, t: Date.now() }); })();
+const utmGet = () => { const u = store.get('itr_utm', null); return u && u.d && Date.now() - u.t < 30 * 864e5 ? u.d : undefined; };
+const fb = (e, d) => window.fbq && fbq('track', e, d);
+const online = () => (C.pay || []).some(m => m !== 'cod');
+const saveText = () => C.po && (C.po.pct ? C.po.pct + '%' : C.po.flat ? inr(C.po.flat) : '');
+const prepaidOff = (base, m) => m === 'cod' || !C.po ? 0 : Math.max(0, Math.min(base, C.po.pct ? Math.floor(base * C.po.pct / 100) : (C.po.flat || 0)));
+
 /* ---------- API ---------- */
 const needsTs = new Set(['order', 'signup', 'login', 'review', 'contact', 'otp']);
 function tsTok() {
@@ -32,6 +41,8 @@ async function api(path, body) {
   } catch { return { error: 'Network problem. Please check your connection.' }; }
 }
 let _prods; const products = () => _prods ||= fetch('/api/products').then(r => r.json()).catch(() => (_prods = null, []));
+let GIFT = null, giftTried = false; // gift box & pouch add-on, loaded the first time the cart is drawn
+const loadGift = () => { if (giftTried || !C.gift) return; giftTried = true; products().then(a => { GIFT = (a || []).find(p => p.slug === C.gift && p.stock > 0) || null; if (GIFT) drawBody(); }); };
 
 /* ---------- toast ---------- */
 let tt; const toast = m => { const t = $('.toast'); t.textContent = m; t.classList.add('on'); clearTimeout(tt); tt = setTimeout(() => t.classList.remove('on'), 2200); };
@@ -51,7 +62,7 @@ function addToCart(d, qty = 1) {
   const c = getCart(), i = c.find(x => x.id == d.id);
   if (i) i.q = Math.min(10, i.q + qty); else c.push({ id: +d.id, n: d.n, p: +d.p, q: Math.min(10, qty), slug: d.slug, img: d.img });
   setCart(c);
-  window.fbq && fbq('track', 'AddToCart', { value: +d.p * qty, currency: 'INR' });
+  fb('AddToCart', { content_ids: [String(d.id)], content_name: d.n, content_type: 'product', value: +d.p * qty, currency: 'INR' });
   window.gtag && gtag('event', 'add_to_cart', { currency: 'INR', value: +d.p * qty, items: [{ item_id: d.id, item_name: d.n, price: +d.p, quantity: qty }] });
 }
 const thumb = i => i.img ? `<img src="${esc(i.img)}" alt="" loading="lazy">` : `<span style="font:600 26px Georgia;color:#6b1f2a">${esc((i.n || '?')[0])}</span>`;
@@ -72,10 +83,13 @@ function openPanel(which) {
 }
 function drawBody() {
   const c = getCart(), b = $('#dbody'), f = $('#dfoot'); if (!b) return;
+  loadGift();
   if (!c.length) { b.innerHTML = '<div class="empty"><p>Your cart is empty.</p><a class="btn" href="/shop">Browse fragrances</a></div>'; f.innerHTML = ''; return; }
   b.innerHTML = c.map((i, k) => `<div class="ci"><a class="th" href="/product/${esc(i.slug || '')}">${thumb(i)}</a><div><b>${esc(i.n)}</b><small>${inr(i.p)}</small><br><span class="stepper"><button data-act="dec" data-i="${k}" aria-label="Decrease">−</button><span>${i.q}</span><button data-act="inc" data-i="${k}" aria-label="Increase">+</button></span></div><div style="text-align:right"><b>${inr(i.p * i.q)}</b><br><button class="rm" data-act="rm" data-i="${k}">Remove</button></div></div>`).join('');
   const s = sum(c), left = C.free - s;
-  f.innerHTML = `<div class="bar"><i style="width:${Math.min(100, s / C.free * 100)}%"></i></div><p class="ship-note">${left > 0 ? `Add ${inr(left)} more for free shipping` : 'You have free shipping 🎉'}</p><div class="sub"><span>Subtotal</span><b>${inr(s)}</b></div><a class="btn block" href="/checkout">Checkout</a>`;
+  const up = GIFT && c.some(i => i.id != GIFT.id) && !c.some(i => i.id == GIFT.id) ? `<div class="gift-up">🎁 <span><b>Make it a gift</b><small>Gift box &amp; pouch · ${inr(GIFT.price)}</small></span><button class="btn sm ghost" type="button" data-gift>Add</button></div>` : '';
+  const pre = online() && saveText() ? `<p class="ship-note">Pay online at checkout and save ${saveText()}</p>` : '';
+  f.innerHTML = `${up}<div class="bar"><i style="width:${Math.min(100, s / C.free * 100)}%"></i></div><p class="ship-note">${left > 0 ? `Add ${inr(left)} more for free shipping` : 'You have free shipping 🎉'}</p>${pre}<div class="sub"><span>Subtotal</span><b>${inr(s)}</b></div><a class="btn block" href="/checkout">Checkout</a>`;
 }
 
 /* ---------- global events ---------- */
@@ -85,6 +99,8 @@ document.addEventListener('click', e => {
   if (t.closest('[data-close]')) return closeAll();
   const a = t.closest('[data-act]');
   if (a) { const c = getCart(), k = +a.dataset.i; if (a.dataset.act === 'rm') c.splice(k, 1); else if (a.dataset.act === 'inc') c[k].q = Math.min(10, c[k].q + 1); else if (--c[k].q < 1) c.splice(k, 1); setCart(c); return; }
+  const gb = t.closest('[data-gift]');
+  if (gb && GIFT) { addToCart({ id: GIFT.id, n: GIFT.name, p: GIFT.price, slug: GIFT.slug, img: GIFT.img || '' }); return; }
   const add = t.closest('.add');
   if (add) {
     const q = add.closest('.buy') ? +($('#qty')?.value || 1) : 1;
@@ -100,7 +116,7 @@ document.addEventListener('keydown', e => { if (e.key === 'Escape') closeAll(); 
 /* search */
 let sT; $('#sq').addEventListener('input', e => { clearTimeout(sT); sT = setTimeout(async () => {
   const q = e.target.value.trim().toLowerCase(), r = $('#sres'); if (q.length < 2) { r.innerHTML = ''; return; }
-  const hit = (await products() || []).filter(p => [p.name, p.tagline, p.category].join(' ').toLowerCase().includes(q));
+  const hit = (await products() || []).filter(p => [p.name, p.name_hi, p.tagline, p.category].join(' ').toLowerCase().includes(q));
   const seen = new Set(), list = hit.filter(p => { const k = p.grp || p.id; if (seen.has(k)) return false; seen.add(k); return true; }).slice(0, 8);
   r.innerHTML = list.map(p => `<a href="/product/${esc(p.slug)}"><span>${esc(p.name)} <small>${esc(p.category)}</small></span><b>${inr(p.price)}</b></a>`).join('') + `<a href="/shop?q=${encodeURIComponent(q)}"><span>See all results for “${esc(q)}”</span><b>→</b></a>`;
 }, 180); });
@@ -138,6 +154,8 @@ async function checkoutPage(el) {
     if (all) { const before = JSON.stringify(cart); cart = cart.map(i => { const p = all.find(x => x.id == i.id); return p && p.stock > 0 ? { ...i, p: p.price, n: p.name + (p.size ? ' ' + p.size : ''), q: Math.min(i.q, p.stock, 10) } : null; }).filter(Boolean); if (JSON.stringify(cart) !== before) { store.set('itr_cart', cart); counts(); toast('We updated your cart with current prices and stock'); } }
   }
   if (!cart.length) { el.innerHTML = '<div class="empty"><p>Your cart is empty.</p><a class="btn" href="/shop">Browse fragrances</a></div>'; return; }
+  fb('InitiateCheckout', { content_ids: cart.map(i => String(i.id)), content_type: 'product', num_items: cart.reduce((a, i) => a + i.q, 0), value: sum(cart), currency: 'INR' });
+  window.gtag && gtag('event', 'begin_checkout', { currency: 'INR', value: sum(cart), items: cart.map(i => ({ item_id: String(i.id), item_name: i.n, price: i.p, quantity: i.q })) });
   const saved = store.get('itr_addr', {});
   const v = k => esc(saved[k] || '');
   el.innerHTML = `<div class="co"><form class="box" id="cof" novalidate><h3>Delivery details</h3>
@@ -146,15 +164,15 @@ async function checkoutPage(el) {
 <label>House no., street, area<textarea name="line" rows="2" required maxlength="250" autocomplete="street-address">${v('line')}</textarea></label>
 <div class="row2"><label>City<input name="city" required autocomplete="address-level2" maxlength="60" value="${v('city')}"></label><label>Pin code<input name="pin" required inputmode="numeric" pattern="[0-9]{6}" maxlength="6" autocomplete="postal-code" value="${v('pin')}"></label></div>
 <label>State<select name="state" required><option value="">Select state</option>${STATES.map(s => `<option${s === saved.state ? ' selected' : ''}>${s}</option>`).join('')}</select></label>
-<h3 style="margin-top:18px">Payment</h3>${(C.pay || ['cod']).map((m, i) => `<label class="pay-opt"><input type="radio" name="method" value="${m}"${i === 0 ? ' checked' : ''}>${PAYN[m]}</label>`).join('')}
+<h3 style="margin-top:18px">Payment</h3>${(C.pay || ['cod']).map((m, i) => `<label class="pay-opt"><input type="radio" name="method" value="${m}"${i === 0 ? ' checked' : ''}>${PAYN[m]}${m !== 'cod' && saveText() ? ` <span class="save">Save ${saveText()}</span>` : ''}</label>`).join('')}
 <button class="btn block" id="place" style="margin-top:10px">Place order</button><p class="msg" role="alert"></p>
 <p class="ship-note">${token() ? '' : `Want to track orders? <a href="/account?next=/checkout" style="text-decoration:underline">Sign in</a> (optional).`}</p></form>
 <aside class="box co-sum"><h3>Order summary</h3><div id="sum"></div><div class="cpn"><input id="cpn" placeholder="Coupon code" autocomplete="off"><button class="btn ghost sm" id="capply" type="button">Apply</button></div><p class="msg" id="cmsg"></p></aside></div>`;
-  const form = $('#cof'), totals = () => { const s = sum(getCart()), ship = s - disc >= C.free ? 0 : C.fee; return { s, ship, total: s - disc + ship }; };
+  const form = $('#cof'), totals = () => { const s = sum(getCart()), after = s - disc, ship = after >= C.free ? 0 : C.fee, off = prepaidOff(after, (form.elements.method && form.elements.method.value) || 'cod'); return { s, ship, off, total: after - off + ship }; };
   const drawSum = () => {
     const c = getCart(); if (!c.length) { checkoutPage(el); return; }
     const t = totals();
-    $('#sum').innerHTML = `<table class="tbl">${c.map(i => `<tr><td>${esc(i.n)} × ${i.q}</td><td class="r">${inr(i.p * i.q)}</td></tr>`).join('')}${disc ? `<tr><td>Coupon ${esc(coupon)}</td><td class="r">−${inr(disc)}</td></tr>` : ''}<tr><td>Shipping</td><td class="r">${t.ship ? inr(t.ship) : 'Free'}</td></tr><tr class="tot"><td>Total</td><td class="r">${inr(t.total)}</td></tr></table><button class="linkb" type="button" data-open="cart">Edit cart</button>`;
+    $('#sum').innerHTML = `<table class="tbl">${c.map(i => `<tr><td>${esc(i.n)} × ${i.q}</td><td class="r">${inr(i.p * i.q)}</td></tr>`).join('')}${disc ? `<tr><td>Coupon ${esc(coupon)}</td><td class="r">−${inr(disc)}</td></tr>` : ''}${t.off ? `<tr><td>Online payment discount</td><td class="r">−${inr(t.off)}</td></tr>` : ''}<tr><td>Shipping</td><td class="r">${t.ship ? inr(t.ship) : 'Free'}</td></tr><tr class="tot"><td>Total</td><td class="r">${inr(t.total)}</td></tr></table><button class="linkb" type="button" data-open="cart">Edit cart</button>`;
   };
   const applyCoupon = async (quiet) => {
     const code = $('#cpn').value.trim(), m = $('#cmsg'); if (!code) { coupon = ''; disc = 0; drawSum(); return; }
@@ -164,6 +182,7 @@ async function checkoutPage(el) {
   };
   cartListeners.push(() => { if (!$('#cof')) return; coupon ? applyCoupon(true) : drawSum(); });
   $('#capply').onclick = () => applyCoupon(false); drawSum();
+  form.addEventListener('change', e => { if (e.target.name === 'method') drawSum(); });
 
   form.onsubmit = async e => {
     e.preventDefault();
@@ -171,7 +190,7 @@ async function checkoutPage(el) {
     if (!/^\d{6}$/.test(d.pin.trim())) return say(form, 'Enter a valid 6-digit pin code');
     if (!d.state) return say(form, 'Please select your state');
     store.set('itr_addr', { name: d.name, phone: d.phone, email: d.email, line: d.line, city: d.city, pin: d.pin, state: d.state });
-    const body = { name: d.name, phone: d.phone, email: d.email, state: d.state, method: d.method, coupon, addr: `${d.line.trim()}, ${d.city.trim()} - ${d.pin.trim()}`, items: getCart().map(i => ({ id: i.id, q: i.q })) };
+    const body = { name: d.name, phone: d.phone, email: d.email, state: d.state, method: d.method, coupon, utm: utmGet(), addr: `${d.line.trim()}, ${d.city.trim()} - ${d.pin.trim()}`, items: getCart().map(i => ({ id: i.id, q: i.q })) };
     btn.disabled = true; btn.textContent = 'Placing order…'; say(form, '');
     const r = await api('order', body);
     const reset = () => { btn.disabled = false; btn.textContent = 'Place order'; };
@@ -186,7 +205,7 @@ async function checkoutPage(el) {
       } else if (r.session) {
         await load('https://sdk.cashfree.com/js/v3/cashfree.js');
         Cashfree({ mode: r.mode || C.cf }).checkout({ paymentSessionId: r.session, redirectTarget: '_self' });
-      } else { window.fbq && fbq('track', 'Purchase', { value: totals().total, currency: 'INR' }); done(); }
+      } else done(); // the Purchase ad event is sent from the order page, for every payment method
     } catch { say(form, 'Could not open the payment window. Please try again.'); reset(); }
   };
 }
@@ -247,6 +266,16 @@ if ('IntersectionObserver' in window) { const io = new IntersectionObserver(es =
 else $$('.reveal').forEach(n => n.classList.add('in'));
 
 if (C.wa) { const w = document.createElement('a'); w.className = 'wa'; w.target = '_blank'; w.rel = 'noopener'; w.href = 'https://wa.me/' + C.wa + '?text=' + encodeURIComponent('Hello Itraveda, I would like to know more about your attars.'); w.textContent = 'Chat on WhatsApp'; document.body.append(w); }
-if (C.ga) load('https://www.googletagmanager.com/gtag/js?id=' + encodeURIComponent(C.ga), () => { window.dataLayer = window.dataLayer || []; window.gtag = function () { dataLayer.push(arguments); }; gtag('js', new Date()); gtag('config', C.ga); }).catch(() => {});
+if (C.ga) { window.dataLayer = window.dataLayer || []; window.gtag = function () { dataLayer.push(arguments); }; gtag('js', new Date()); gtag('config', C.ga); load('https://www.googletagmanager.com/gtag/js?id=' + encodeURIComponent(C.ga)).catch(() => {}); }
 if (C.px) { const n = window.fbq = function () { n.callMethod ? n.callMethod.apply(n, arguments) : n.queue.push(arguments); }; n.push = n; n.loaded = true; n.version = '2.0'; n.queue = []; load('https://connect.facebook.net/en_US/fbevents.js').catch(() => {}); fbq('init', C.px); fbq('track', 'PageView'); }
+
+/* ---------- ad events: ViewContent (product page), Purchase (order page); InitiateCheckout is in checkoutPage ---------- */
+const vc = $('[data-vc]');
+if (vc) { const d = vc.dataset; fb('ViewContent', { content_ids: [d.id], content_name: d.n, content_type: 'product', content_category: d.cat, value: +d.p, currency: 'INR' }); window.gtag && gtag('event', 'view_item', { currency: 'INR', value: +d.p, items: [{ item_id: d.id, item_name: d.n, price: +d.p }] }); }
+const od = $('[data-order-done]');
+if (od && od.dataset.new === '1') { // a just-placed order, counted once per browser
+  const seen = store.get('itr_pur', []), d = od.dataset;
+  if (!seen.includes(d.ref)) { store.set('itr_pur', [...seen, d.ref].slice(-20)); fb('Purchase', { value: +d.total, currency: 'INR', content_ids: d.ids.split(','), content_type: 'product', num_items: +d.n }); window.gtag && gtag('event', 'purchase', { transaction_id: d.ref, currency: 'INR', value: +d.total }); }
+}
+const pp = $('[data-prepaid]'); if (pp && online() && saveText()) { $('span', pp).textContent = 'Pay online (UPI / card) and save ' + saveText(); pp.hidden = false; }
 })();

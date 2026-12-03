@@ -15,7 +15,7 @@ export async function onRequest({ env, params }) {
 <h2>Tax Invoice ${no}</h2><p>Order ${orderNo(o.id)} · Date: ${esc(o.created)} (UTC) · Payment: ${esc(o.method.toUpperCase())} (${esc(o.status)})${env.HSN ? `<br>HSN: ${esc(env.HSN)}` : ''}</p>
 <p><b>Bill / ship to</b><br>${esc(o.name)}<br>${esc(o.addr)}${o.state ? '<br>' + esc(o.state) : ''}<br>${esc(o.phone)}</p>
 <table class="tbl"><tr><th>Item</th><th class="r">Qty</th><th class="r">Rate</th><th class="r">Amount</th></tr>${items.map(i => `<tr><td>${esc(i.n)}</td><td class="r">${i.q}</td><td class="r">${inr(i.p)}</td><td class="r">${inr(i.p * i.q)}</td></tr>`).join('')}
-${o.discount ? `<tr><td colspan="3">Coupon ${esc(o.coupon)}</td><td class="r">−${inr(o.discount)}</td></tr>` : ''}<tr><td colspan="3">Shipping</td><td class="r">${o.ship ? inr(o.ship) : 'Free'}</td></tr><tr class="tot"><td colspan="3">Total (inclusive of all taxes)</td><td class="r">${inr(o.total)}</td></tr></table>
+${o.discount ? `<tr><td colspan="3">Coupon ${esc(o.coupon)}</td><td class="r">−${inr(o.discount)}</td></tr>` : ''}${o.prepaid_off ? `<tr><td colspan="3">Online payment discount</td><td class="r">−${inr(o.prepaid_off)}</td></tr>` : ''}<tr><td colspan="3">Shipping</td><td class="r">${o.ship ? inr(o.ship) : 'Free'}</td></tr><tr class="tot"><td colspan="3">Total (inclusive of all taxes)</td><td class="r">${inr(o.total)}</td></tr></table>
 <p>Amount before tax: ${inr(base)} · ${split}</p><p class="muted"><small>Prices include GST. Confirm the GST rate (GST_RATE) and HSN with your CA.</small></p>
 <button class="btn" onclick="print()">Print / save as PDF</button></div></body></html>`;
   return new Response(html, { headers: { 'content-type': 'text/html;charset=utf-8', 'cache-control': 'no-store' } });
