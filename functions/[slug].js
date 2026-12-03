@@ -4,8 +4,7 @@ import { PAGES } from '../lib/pages.js';
 import { notFound } from '../lib/layout.js';
 
 export async function onRequest(ctx) {
-  const h = PAGES[ctx.params.slug];
-  if (h) return h(ctx);
+  if (Object.hasOwn(PAGES, ctx.params.slug)) return PAGES[ctx.params.slug](ctx);
   const r = await ctx.next();
   return r.status === 404 ? notFound(ctx) : r;
 }

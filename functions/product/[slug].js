@@ -10,7 +10,7 @@ export async function onRequest(ctx) {
   const [rvq, sibq, relq] = await Promise.all([
     D.prepare('select name,rating,text,created from reviews where product_id=? and approved=1 order by id desc limit 20').bind(p.id).all(),
     p.grp ? D.prepare('select slug,size,price,stock from products where grp=? and active=1 and price>0 order by price').bind(p.grp).all() : { results: [] },
-    D.prepare("select id,slug,name,tagline,category,min(price) as price,img,sum(stock) as stock,count(*) as n,size from products where active=1 and price>0 and category=? and coalesce(nullif(grp,''),id)!=coalesce(nullif(?,''),id) group by coalesce(nullif(grp,''),id) order by id limit 4").bind(p.category, p.grp || '').all()
+    D.prepare("select id,slug,name,tagline,category,min(price) as price,img,sum(stock) as stock,count(*) as n,size from products where active=1 and price>0 and category=? and coalesce(nullif(grp,''),id)!=coalesce(nullif(?,''),?) group by coalesce(nullif(grp,''),id) order by id limit 4").bind(p.category, p.grp || '', p.id).all()
   ]);
   const rv = rvq.results, sib = sibq.results, rel = relq.results;
   const avg = rv.length ? rv.reduce((a, x) => a + x.rating, 0) / rv.length : 0;

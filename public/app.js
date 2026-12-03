@@ -61,7 +61,7 @@ document.body.insertAdjacentHTML('beforeend', `<div class="scrim" data-close></d
 <aside class="drawer" id="drawer" aria-label="Shopping cart" aria-hidden="true"><header><h3>Your cart</h3><button class="x" data-close aria-label="Close cart">✕</button></header><div class="dbody" id="dbody"></div><div class="dfoot" id="dfoot"></div></aside>
 <div class="sbox" id="sbox" role="dialog" aria-label="Search"><div class="wrap narrow"><input id="sq" type="search" placeholder="Search attars and perfumes" aria-label="Search" autocomplete="off"><div class="sres" id="sres"></div></div></div><div class="toast" role="status"></div>`);
 const scrim = $('.scrim');
-function closeAll() { $('#drawer').classList.remove('open'); $('#sbox').classList.remove('open'); scrim.classList.remove('open'); $('#mnav')?.classList.remove('open'); $('.menu-btn')?.setAttribute('aria-expanded', 'false'); document.body.style.overflow = ''; }
+function closeAll() { $('#drawer').classList.remove('open'); $('#drawer').setAttribute('aria-hidden', 'true'); $('#sbox').classList.remove('open'); scrim.classList.remove('open'); $('#mnav')?.classList.remove('open'); $('.menu-btn')?.setAttribute('aria-expanded', 'false'); document.body.style.overflow = ''; }
 function openPanel(which) {
   closeAll();
   if (which === 'menu') { const m = $('#mnav'); m.classList.add('open'); $('.menu-btn').setAttribute('aria-expanded', 'true'); return; }

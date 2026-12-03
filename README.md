@@ -59,3 +59,96 @@ Admin → Products. For sizes, create one product per size with the same `group`
 - Online orders not paid within 30 minutes expire and stock returns; a late payment moves them back to paid.
 - The checkout page shows prices from the database, and the server recomputes everything when the order is placed.
 - To force browsers to reload CSS/JS after you change them, bump `VER` in `lib/layout.js`.
+
+---
+
+# Additional setup guide (step by step)
+
+Tip: after you add or change any variable in Cloudflare Pages, trigger a new deployment (Deployments → Retry deployment, or push any commit), otherwise the site keeps using the old values.
+
+## A. Domain (GoDaddy → Cloudflare)
+1. Cloudflare dashboard → Add a site → enter your domain → choose the Free plan.
+2. Cloudflare shows two nameservers. In GoDaddy → My Products → your domain → DNS → Nameservers → Change → "I'll use my own nameservers" and paste both. Wait until Cloudflare says "Active" (minutes to a few hours).
+3. Workers & Pages → your project → Custom domains → Set up a custom domain → enter `yourdomain.com` (and also `www.yourdomain.com`).
+4. Add the variable `SITE_URL` = `https://yourdomain.com` (no trailing slash) and redeploy.
+
+## B. Email: order emails, sign-up codes, password reset (Resend)
+1. Create a free account at resend.com → Domains → Add Domain → enter `yourdomain.com`.
+2. Resend shows DNS records (SPF, DKIM, optionally DMARC). Add each one in Cloudflare → DNS → Records exactly as shown (set proxy to "DNS only" for these). Click Verify in Resend.
+3. Resend → API Keys → Create (permission "Sending access") → copy the key.
+4. Pages variables: `RESEND_KEY` = the key, `MAIL_FROM` = `Itraveda <orders@yourdomain.com>`, `SUPPORT_EMAIL` = the address customers can write to.
+5. Test: open `/account`, choose "Create account": a 6-digit code should arrive within a minute. Check spam the first time.
+Until this is done, sign-up works without a code, nobody can become admin automatically, and password reset by email is disabled.
+
+## C. Create your admin login
+1. Set `ADMIN_EMAIL` = your email, and finish step B.
+2. Open `/account` → Create account using exactly that email → enter the code. This account is now admin.
+3. Open `/admin.html` and sign in. You will see orders, products, coupons, reviews, messages and exports.
+If you cannot use email yet, create a normal account and run once:  
+`npx wrangler d1 execute itraveda-db --remote --command="update users set role='admin' where email='you@example.com'"`
+
+## D. Razorpay (UPI, cards, net banking)
+1. Sign up at razorpay.com and complete KYC (PAN, bank account, business details, website with the policy pages live). Razorpay reviews your site, so fill the business variables (section J) and have the contact, shipping, refund, privacy and terms pages ready first.
+2. While waiting, use **Test mode**: Dashboard → Account & Settings → API Keys → Generate Test Key. Set `RZP_KEY` (key id, starts `rzp_test_`) and `RZP_SECRET`.
+3. Webhook: Dashboard → Account & Settings → Webhooks → Add. URL `https://yourdomain.com/api/rzp-webhook`, active event `payment.captured`, choose a secret, and put the same text in `RZP_WEBHOOK_SECRET`. The webhook confirms payments even if the customer closes the browser.
+4. Test with Razorpay's test UPI/card details (shown in their docs). Check the order turns "paid" in Admin and an email arrives.
+5. After activation: generate Live keys and replace `RZP_KEY` / `RZP_SECRET` (`rzp_live_…`), and create the webhook again in Live mode.
+The Razorpay option appears at checkout only when both `RZP_KEY` and `RZP_SECRET` are set.
+
+## E. Cashfree (optional second gateway)
+1. Sign up at cashfree.com → complete KYC.
+2. Developers → API Keys: copy App ID → `CF_ID`, Secret → `CF_SECRET`.
+3. For testing use sandbox keys and set `CF_ENV` = `sandbox`. For live, use production keys and remove `CF_ENV` (or leave it empty).
+4. Whitelist your domain in Cashfree if it asks (Developers → Whitelisted domains).
+Skip this section if Razorpay is enough; the option simply won't show.
+
+## F. Product photos (Cloudflare R2)
+1. Cloudflare → R2 → Create bucket → name it exactly `itraveda-img` (R2 needs a payment method on file, but the free tier is generous).
+2. In `wrangler.toml` remove the `#` from the 3 R2 lines and push to GitHub.
+3. Pages → Settings → Bindings → Add → R2 bucket → variable name `R2` → bucket `itraveda-img`. Redeploy.
+4. Admin → Products → choose a file in the upload box → the Photo URL fills in → Save product.
+Photo tips: square, about 1000×1000 px, JPG/WebP, under 500 KB, plain light background. If you skip R2, paste a link to an image hosted elsewhere in the Photo URL box.
+
+## G. Spam protection (Cloudflare Turnstile, optional)
+1. Cloudflare → Turnstile → Add widget → add your domain → mode "Managed".
+2. Copy the Site Key → `TURNSTILE_SITEKEY`, Secret Key → `TURNSTILE_SECRET`. Set both or neither.
+3. Redeploy. Sign-up, login, order, review, contact and OTP requests are then checked automatically.
+
+## H. Analytics and ads (optional)
+- **Google Analytics 4:** analytics.google.com → create a property → Data stream → Web → copy the Measurement ID (`G-XXXXXXXXXX`) → `GA_ID`.
+- **Meta Pixel:** Meta Events Manager → create a Pixel → copy the numeric ID → `PIXEL_ID`.
+If you enable these, the privacy page already mentions analytics; mention any ads you run too.
+
+## I. WhatsApp button
+Set `WHATSAPP` = `919XXXXXXXXX` (country code 91 plus 10 digits, no plus sign). A green "Chat on WhatsApp" button appears on every page and on the contact page.
+
+## J. Business details, invoices and GST
+Set `BIZ_NAME`, `BIZ_ADDR`, `GSTIN`, `SUPPORT_EMAIL`, `SUPPORT_PHONE`. These show on the contact page, footer and invoices.  
+For the invoice tax breakup set `GST_RATE` (default 18), `HSN` and `SELLER_STATE` (for example `Uttar Pradesh`): same-state orders show CGST+SGST, other states show IGST. Confirm the rate, HSN code and whether you must charge GST at all with your CA.
+
+## K. Add your real products
+1. Admin → Products: open each seeded product with "Edit", set the real price, stock, photo and a good description, tick "Live on site", Save.
+2. Sizes: create one product per size with the same `group` (for example `bela`) and a different `size` (`6 ml`, `12 ml`). Customers see one card and choose the size on the product page.
+3. The perfumes and gift items from `products_seed.sql` start switched off at price 0; they appear only after you give them a price and turn them on.
+4. Use plain descriptions. Do not claim cures, health benefits or wealth; the Sankalp pages already show a faith-based disclaimer.
+
+## L. Coupons, reviews, orders (daily use)
+- Coupons: Admin → Coupons (code, % off, minimum order, last date, max uses).
+- Reviews appear only after you click Approve.
+- Orders: change the status to "shipped" and add the tracking number. The customer gets a shipped email automatically. Cancelling an order puts the stock back.
+
+## M. Google visibility
+1. search.google.com/search-console → Add property → your domain → verify (Cloudflare DNS record).
+2. Sitemaps → submit `https://yourdomain.com/sitemap.xml`.
+3. Create a Google Business Profile for Itraveda, Lucknow if you have a shop address.
+
+## N. Final test before you announce
+1. Place a COD order → confirm the order page, the email, the Admin entry and the stock drop.
+2. Place a Razorpay test-mode order → confirm status "paid" and the email.
+3. Cancel one in Admin → stock returns.
+4. Try on a phone: menu, search, cart, checkout.
+5. Switch to live Razorpay keys, place one real small order, and refund it from the Razorpay dashboard.
+
+## O. Updating the site later
+Edit files, commit and push to GitHub: Cloudflare redeploys automatically. After changing `public/style.css` or `public/app.js`, increase `VER` in `lib/layout.js` (and the `?v=` in `public/admin.html`) so browsers fetch the new files. Prices, shipping fee and delivery days: edit `lib/site.js`. Take a D1 backup now and then:  
+`npx wrangler d1 export itraveda-db --remote --output=backup.sql`

@@ -74,7 +74,7 @@ async function otpSend(c) {
   if (purpose === 'reset' && !user) return J({ ok: 1 }); // do not reveal which emails exist
   const code = rand6(), hash = await hmacHex(c.S, `${email}|${purpose}|${code}`);
   await c.D.prepare('insert into otps(email,purpose,hash,exp,tries) values(?,?,?,?,0) on conflict(email,purpose) do update set hash=excluded.hash,exp=excluded.exp,tries=0').bind(email, purpose, hash, Date.now() + 6e5).run();
-  await mail(c.env, { to: email, subject: 'Your Itraveda code: ' + code, html: otpMail(code, purpose) });
+  if (!await mail(c.env, { to: email, subject: 'Your Itraveda code: ' + code, html: otpMail(code, purpose) })) return J({ error: 'We could not send the email right now. Please try again in a few minutes.' }, 502);
   return J({ ok: 1 });
 }
 async function otpCheck(c, email, purpose, code) {

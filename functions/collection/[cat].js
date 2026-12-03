@@ -1,10 +1,10 @@
 import { esc } from '../../lib/util.js';
-import { CATS, SITE, siteOrigin } from '../../lib/site.js';
+import { CATS, SITE, siteOrigin, catOk } from '../../lib/site.js';
 import { page, card, notFound, breadcrumbLD } from '../../lib/layout.js';
 import { listProducts } from '../../lib/catalog.js';
 
 export async function onRequest(ctx) {
-  const key = ctx.params.cat, c = CATS[key];
+  const key = ctx.params.cat, c = catOk(key) ? CATS[key] : null;
   if (!c) return notFound(ctx, 'Collection');
   const sort = new URL(ctx.request.url).searchParams.get('sort') || '';
   const list = await listProducts(ctx.env, { cat: key, sort });
