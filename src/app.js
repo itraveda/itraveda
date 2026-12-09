@@ -587,10 +587,12 @@ const pp = $('[data-prepaid]'); if (pp && online() && saveText()) { $('span', pp
   if (!hs || cards.length < 2) return;
   const n = cards.length, prev = $('.hs-nav.prev', hs), next = $('.hs-nav.next', hs);
   const calm = document.documentElement.classList.contains('calm') || matchMedia('(prefers-reduced-motion:reduce)').matches;
-  let cur = 0, timer = 0, paused = false, seen = true, sx = 0, down = false, moved = false;
-  const off = i => { let d = (((i - cur) % n) + n) % n; if (d > n / 2) d -= n; return d; };
-  const render = () => {
-    cards.forEach((c, i) => { const o = off(i), a = Math.abs(o); c.style.setProperty('--o', o); c.style.setProperty('--ao', Math.min(a, 3)); c.classList.toggle('on', o === 0); c.classList.toggle('far', a > 1); c.tabIndex = o === 0 ? 0 : -1; c.setAttribute('aria-hidden', a > 1 ? 'true' : 'false'); c.draggable = false; });
+  let cur = 0, timer = 0, paused = false, seen = true, sx = 0, st = 0, lx = 0, lt = 0, vx = 0, down = false, moved = false;
+  const wrap = o => ((o + n / 2) % n + n) % n - n / 2;
+  const stepPx = () => { const c = cards[0]; return Math.max(80, (c ? c.offsetWidth : 300) * .64); };
+  // frac = how far the finger has dragged, in card steps; the cards follow the finger live
+  const render = (frac = 0) => {
+    cards.forEach((c, i) => { const o = wrap(i - cur + frac), a = Math.abs(o); c.style.setProperty('--o', o.toFixed(3)); c.style.setProperty('--ao', Math.min(a, 3).toFixed(3)); c.classList.toggle('on', a < .5); c.classList.toggle('far', a > 1.6); c.tabIndex = a < .5 ? 0 : -1; c.setAttribute('aria-hidden', a > 1.6 ? 'true' : 'false'); c.draggable = false; });
     dots.forEach((d, k) => d.classList.toggle('on', k === cur));
   };
   const go = i => { cur = ((i % n) + n) % n; render(); };
@@ -599,24 +601,35 @@ const pp = $('[data-prepaid]'); if (pp && online() && saveText()) { $('span', pp
   if (next) { next.hidden = false; next.addEventListener('click', () => go(cur + 1)); }
   dots.forEach((d, i) => d.addEventListener('click', () => go(i)));
   hs.addEventListener('keydown', e => { if (e.key === 'ArrowRight') { e.preventDefault(); go(cur + 1); } else if (e.key === 'ArrowLeft') { e.preventDefault(); go(cur - 1); } });
-  // swipe or drag; a tap on a side card brings it to the middle, a tap on the middle card opens it
-  track.addEventListener('pointerdown', e => { down = true; moved = false; sx = e.clientX; });
-  addEventListener('pointermove', e => { if (down && Math.abs(e.clientX - sx) > 8) moved = true; }, { passive: true });
-  addEventListener('pointerup', e => { if (!down) return; down = false; const dx = e.clientX - sx; if (moved && Math.abs(dx) > 40) go(cur + (dx < 0 ? 1 : -1)); });
-  addEventListener('pointercancel', () => { down = false; });
+  // swipe or drag: the cards move with the finger; let go and it settles on the nearest card (a quick flick is enough)
+  track.addEventListener('pointerdown', e => { if (e.button) return; down = true; moved = false; sx = lx = e.clientX; st = lt = e.timeStamp; vx = 0; });
+  addEventListener('pointermove', e => {
+    if (!down) return; const dx = e.clientX - sx;
+    if (!moved && Math.abs(dx) > 5) { moved = true; hs.classList.add('dg'); }
+    if (!moved) return;
+    const dt = Math.max(1, e.timeStamp - lt); vx = .8 * vx + .2 * ((e.clientX - lx) / dt); lx = e.clientX; lt = e.timeStamp;
+    render(Math.max(-1.3, Math.min(1.3, dx / stepPx())));
+  }, { passive: true });
+  const release = e => {
+    if (!down) return; down = false; if (!moved) return;
+    hs.classList.remove('dg'); const dx = e.clientX - sx, fast = Math.abs(vx) > .3 && Math.abs(dx) > 14;
+    if (e.type === 'pointerup' && (Math.abs(dx) > stepPx() * .16 || fast)) go(cur + (dx < 0 ? 1 : -1)); else render();
+    setTimeout(() => { moved = false; }, 0);
+  };
+  addEventListener('pointerup', release); addEventListener('pointercancel', release);
   track.addEventListener('click', e => {
-    if (moved) { e.preventDefault(); moved = false; return; }
+    if (moved) { e.preventDefault(); return; }
     const c = e.target.closest('.hs-card'); if (c && !c.classList.contains('on')) { e.preventDefault(); go(cards.indexOf(c)); }
   }, true);
   // small 3D tilt that follows the mouse (desktop only)
   if (!calm) {
-    hs.addEventListener('pointermove', e => { if (e.pointerType !== 'mouse') return; const r = hs.getBoundingClientRect(); track.style.setProperty('--ty', (((e.clientX - r.left) / r.width - .5) * 9).toFixed(1) + 'deg'); track.style.setProperty('--tx', ((.5 - (e.clientY - r.top) / r.height) * 6).toFixed(1) + 'deg'); }, { passive: true });
+    hs.addEventListener('pointermove', e => { if (e.pointerType !== 'mouse' || down) return; const r = hs.getBoundingClientRect(); track.style.setProperty('--ty', (((e.clientX - r.left) / r.width - .5) * 8).toFixed(1) + 'deg'); track.style.setProperty('--tx', ((.5 - (e.clientY - r.top) / r.height) * 5).toFixed(1) + 'deg'); }, { passive: true });
     hs.addEventListener('pointerleave', () => { track.style.removeProperty('--tx'); track.style.removeProperty('--ty'); });
   }
-  const start = () => { clearInterval(timer); if (!calm) timer = setInterval(() => { if (!paused && seen && !document.hidden) go(cur + 1); }, 4500); };
+  const start = () => { clearInterval(timer); if (!calm) timer = setInterval(() => { if (!paused && !down && seen && !document.hidden) go(cur + 1); }, 7000); };
   ['mouseenter', 'focusin', 'touchstart'].forEach(ev => hs.addEventListener(ev, () => { paused = true; }, { passive: true }));
   ['mouseleave', 'focusout'].forEach(ev => hs.addEventListener(ev, () => { paused = false; }));
-  hs.addEventListener('touchend', () => { setTimeout(() => { paused = false; }, 6000); }, { passive: true });
+  hs.addEventListener('touchend', () => { setTimeout(() => { paused = false; }, 8000); }, { passive: true });
   if ('IntersectionObserver' in window) new IntersectionObserver(es => { seen = es[0].isIntersecting; }).observe(hs);
   start();
 })();

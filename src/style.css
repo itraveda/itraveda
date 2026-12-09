@@ -374,3 +374,28 @@ img{image-rendering:auto}
 .pdp-media:hover .gnav,.gnav:focus-visible{opacity:1}
 @media(hover:none){.gnav{opacity:.9;width:34px;height:34px;margin-top:-17px;font-size:24px}}
 .spin .gnav,.pdp-flip.on .gnav{display:none}
+
+/* ===== v45: hero cards are squares with real thickness (3D slabs), live drag, smoother glide ===== */
+.hs{--cw:310px}
+.js .hs.cf .hs-card{aspect-ratio:1;height:auto;display:block;background:none;border:0;border-radius:0;overflow:visible;box-shadow:none;opacity:1;transform-style:preserve-3d;will-change:transform;--dp:18px;transform:translateX(calc(var(--o,0)*var(--dx))) translateZ(calc(var(--ao,0)*-150px)) rotateY(calc(var(--o,0)*-40deg)) scale(calc(1 - var(--ao,0)*.03));transition:transform 1s cubic-bezier(.22,.9,.24,1),opacity .6s ease}
+.js .hs.cf .hs-card.on{box-shadow:none}
+.js .hs.cf .hs-card.far{opacity:0}
+.js .hs.cf .hs-card:not(.on)::after{content:none}
+.hs.dg .hs-card,.hs.dg .hs-track{transition:none!important}.hs.dg{cursor:grabbing}
+.hs-face{position:absolute;inset:0;display:block;border-radius:18px;overflow:hidden;border:1.5px solid rgba(233,211,160,.8);background:#2a0a10;box-shadow:0 34px 60px -26px #000d;backface-visibility:hidden}
+.hs-face::after{content:'';position:absolute;inset:0;background:rgba(30,8,12,calc(var(--ao,0)*.34));pointer-events:none;transition:background .8s}
+.hs-face .hs-img{position:absolute;inset:0;aspect-ratio:auto;height:100%;background:#efdfbf}
+.hs-face .hs-img img{width:100%;height:100%;object-fit:cover}
+.hs-info{position:absolute;left:0;right:0;bottom:0;z-index:2;padding:44px 14px 14px;background:linear-gradient(0deg,rgba(28,7,11,.94) 8%,rgba(28,7,11,.6) 58%,rgba(28,7,11,0))}
+.hs-info b{color:#fff;font-size:24px}.hs-info i{color:#f3e6cf}.hs-info em{color:var(--gl)}
+.hs-s{position:absolute;top:12px;bottom:12px;width:var(--dp,34px);background:linear-gradient(180deg,#f1dfb0,#b8893b 45%,#6f4a12);pointer-events:none}
+.hs-s.l{left:0;transform-origin:left center;transform:rotateY(90deg)}
+.hs-s.r{right:0;transform-origin:right center;transform:rotateY(-90deg)}
+@media(max-width:760px){
+  .hs{--cw:min(236px,64vw)}
+  .js .hs.cf .hs-card{--dp:14px;transform:translateX(calc(var(--o,0)*var(--dx))) translateZ(calc(var(--ao,0)*-110px)) rotateY(calc(var(--o,0)*-36deg)) scale(calc(1 - var(--ao,0)*.04))}
+  .hs-face .hs-img{aspect-ratio:auto}
+  .hs-info{padding:30px 10px 10px}.hs-info b{font-size:19px}
+}
+@media(max-width:1100px) and (min-width:761px){.hs{--cw:280px}}
+@media(prefers-reduced-motion:reduce){.js .hs.cf .hs-card{transition:none}}
