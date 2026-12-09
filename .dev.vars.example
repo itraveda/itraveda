@@ -2,3 +2,4 @@
 JWT_SECRET=change-me-to-a-long-random-string
 ADMIN_EMAIL=you@example.com
 SITE_URL=http://localhost:8788
+ADMIN_RESET_KEY=change-me-16-or-more-characters

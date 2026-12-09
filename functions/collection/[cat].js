@@ -18,6 +18,6 @@ export async function onRequest(ctx) {
     }],
     body: `<section class="wrap pad"><div class="page-h"><p class="eyebrow" lang="hi">${esc(c.hi)}</p><h1>${esc(c.h1)}</h1><p class="lead-s">${esc(c.blurb)}</p>${key === 'sankalp' ? `<p class="fine-d">${esc(SITE.disclaimer)}</p>` : ''}</div>
 <div class="toolbar"><span class="muted">${list.length} product${list.length === 1 ? '' : 's'}</span><form method="get" class="sortf"><label>Sort <select name="sort" onchange="this.form.submit()">${sorts}</select></label></form></div>
-${list.length ? `<div class="grid">${list.map(card).join('')}</div>` : '<p class="center muted pad-s">This collection is being prepared. Please check back soon.</p>'}</section>`
+${list.length ? `<div class="grid">${list.map((p, i) => card(p, i < 4)).join('')}</div>` : '<p class="center muted pad-s">This collection is being prepared. Please check back soon.</p>'}</section>`
   });
 }

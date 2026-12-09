@@ -64,7 +64,7 @@ async function limit(c, k, max, sec) {
 const TOO_MANY = () => J({ error: 'Too many attempts. Please wait a little and try again.' }, 429);
 
 async function human(c, b) {
-  if (!c.env.TURNSTILE_SECRET) return true;
+  if (!c.env.TURNSTILE_SECRET || !c.env.TURNSTILE_SITEKEY) return true; // both keys are needed; with only one set the page cannot show the check, so it is skipped instead of locking everyone out
   try {
     const f = new FormData();
     f.append('secret', c.env.TURNSTILE_SECRET); f.append('response', b.ts || ''); f.append('remoteip', c.ip);
@@ -466,6 +466,22 @@ const ROUTES = {
     if (!await checkPw(String(b.password || '').slice(0, 100), u.pw)) return J({ error: 'Wrong email or password' }, 401);
     return J({ token: await sign({ id: u.id, role: u.role }, c.S), user: { email: u.email, name: u.name, role: u.role } });
   },
+  // Admin password recovery WITHOUT email. Works only when ADMIN_RESET_KEY (16+ characters) is set in Cloudflare -> Variables and Secrets.
+  // It resets the password of the admin account, and if the account of ADMIN_EMAIL exists but is not an admin yet, makes it one.
+  'POST admin-reset': async c => {
+    const b = await c.body(), email = lowerEmail(b.email), rk = String(c.env.ADMIN_RESET_KEY || '');
+    if (rk.length < 16) return J({ error: 'Recovery key is not set up. Add ADMIN_RESET_KEY (16+ characters) in Cloudflare, then try again.' }, 503);
+    if (!await limit(c, 'ark:' + c.ip, 5, 3600) || !await limit(c, 'arkall', 30, 3600)) return TOO_MANY();
+    if (!strongPw(b.password)) return J({ error: 'Password needs 8+ characters with at least one letter and one number' }, 400);
+    const u = await c.D.prepare('select id,role from users where lower(email)=?').bind(email).first();
+    const okKey = safeEq(await hmacHex(c.S, 'ark|' + String(b.key || '').trim()), await hmacHex(c.S, 'ark|' + rk));
+    const isOwner = !!c.env.ADMIN_EMAIL && email === lowerEmail(c.env.ADMIN_EMAIL);
+    if (!okKey || !u || (u.role !== 'admin' && !isOwner)) return J({ error: 'Recovery key or email is wrong' }, 400);
+    if (u.role !== 'admin') await c.D.prepare("update users set role='admin' where id=?").bind(u.id).run();
+    await setPw(c.D, u.id, b.password);
+    c.wait(mail(c.env, { to: email, subject: 'Your Itraveda password was changed', html: passwordChangedMail(c.origin) }));
+    return J({ ok: 1 });
+  },
   'POST reset': async c => {
     const b = await c.body(), email = lowerEmail(b.email);
     if (!strongPw(b.password)) return J({ error: 'Password needs 8+ characters with at least one letter and one number' }, 400);
@@ -549,6 +565,7 @@ const ROUTES = {
 };
 
 // ---------------------------------------------------------------- admin routes (role re-checked in the database)
+const PHOTO_TYPES = ['ai', 'benefits', 'white', 'other', 'real'];
 const ADMIN = {
   'POST upload': async c => {
     if (!c.env.R2) return J({ error: 'Photo storage (R2) is not connected. See the README.' }, 400);
@@ -556,7 +573,15 @@ const ADMIN = {
     if (!ext) return J({ error: 'Only JPG, PNG, WebP or GIF images are allowed' }, 400);
     const buf = await c.rq.arrayBuffer();
     if (!buf.byteLength || buf.byteLength > 5 * 1024 * 1024) return J({ error: 'Image must be under 5 MB' }, 400);
-    const k = crypto.randomUUID() + '.' + ext;
+    // A small (sm, cards) or thumbnail (th) copy of a photo that was just uploaded: x-base = the id of the main photo.
+    const base = c.rq.headers.get('x-base'), variant = c.rq.headers.get('x-variant');
+    if (base || variant) {
+      if (!/^p-[a-f0-9-]{36}$/.test(base || '') || !['sm', 'th'].includes(variant) || ext === 'gif' || buf.byteLength > 600 * 1024) return J({ error: 'Bad photo copy' }, 400);
+      await c.env.R2.put(`${base}-${variant}.${ext}`, buf, { httpMetadata: { contentType: type } });
+      return J({ ok: 1 });
+    }
+    // Still images get a "p-" id: they come with -sm and -th copies. GIFs stay a single file.
+    const k = (ext === 'gif' ? '' : 'p-') + crypto.randomUUID() + '.' + ext;
     await c.env.R2.put(k, buf, { httpMetadata: { contentType: type } });
     return J({ url: '/img/' + k });
   },
@@ -577,7 +602,11 @@ const ADMIN = {
     });
   },
   'GET orders': async c => J((await c.D.prepare('select * from orders order by id desc limit 200').all()).results),
-  'GET products': async c => J((await c.D.prepare('select * from products order by id desc').all()).results),
+  'GET products': async c => {
+    const [p, t] = await Promise.all([c.D.prepare('select * from products order by id desc').all(), c.D.prepare('select url,type from photo_types').all().catch(() => ({ results: [] }))]);
+    const ty = {}; for (const r of t.results) ty[r.url] = r.type;
+    return J(p.results.map(r => { let im = []; try { im = JSON.parse(r.images || '[]'); } catch { /* none */ } const pt = {}; for (const u of im) if (ty[u]) pt[u] = ty[u]; return { ...r, ptypes: pt }; }));
+  },
   'GET report': async c => {
     const t = {};
     for (const o of (await c.D.prepare(`select items from orders where status in ${OK_STATUS}`).all()).results) for (const i of JSON.parse(o.items)) { t[i.n] ||= { n: i.n, q: 0, t: 0 }; t[i.n].q += i.q; t[i.n].t += i.q * i.p; }
@@ -630,7 +659,7 @@ const ADMIN = {
   },
   'POST product': async c => {
     const b = await c.body(), slug = clean(b.slug, 80).toLowerCase().replace(/[^a-z0-9-]+/g, '-').replace(/^-+|-+$/g, ''), price = Math.round(+b.price), stock = Math.round(+b.stock), mrp = Math.round(+b.mrp) || 0, cost = Math.max(0, Math.round(+b.cost) || 0), pos = Math.round(+b.pos) || 0;
-    let imgs = []; try { imgs = (Array.isArray(b.images) ? b.images : JSON.parse(b.images || '[]')).map(u => clean(u, 300)).filter(u => /^(\/(?:img|products)\/[\w.-]+|https?:\/\/[^\s"'<>]+)$/.test(u)).slice(0, 8); } catch { /* none */ }
+    let imgs = []; try { imgs = (Array.isArray(b.images) ? b.images : JSON.parse(b.images || '[]')).map(u => clean(u, 300)).filter(u => /^(\/(?:img|products)\/[\w.-]+|https?:\/\/[^\s"'<>]+)$/.test(u)).slice(0, 12); } catch { /* none */ }
     const mainImg = imgs[0] || clean(b.img, 300);
     if (!slug || !clean(b.name, 80) || !(price >= 0) || !(stock >= 0)) return J({ error: 'Name, slug, price and stock are required (numbers cannot be negative)' }, 400);
     if (mrp && mrp < price) return J({ error: 'MRP cannot be lower than the selling price (leave it 0 to hide the MRP)' }, 400);
@@ -641,6 +670,11 @@ const ADMIN = {
       if (b.id) await c.D.prepare('update products set slug=?,name=?,tagline=?,category=?,price=?,stock=?,img=?,desc=?,active=?,grp=?,size=?,name_hi=?,notes=?,intent=?,scent=?,mrp=?,images=?,cost=?,pos=? where id=?').bind(...a, +b.id).run();
       else await c.D.prepare('insert into products(slug,name,tagline,category,price,stock,img,desc,active,grp,size,name_hi,notes,intent,scent,mrp,images,cost,pos) values(?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)').bind(...a).run();
     } catch (e) { return J({ error: /UNIQUE/i.test(String(e)) ? 'That slug is already used by another product' : 'Could not save the product' }, 400); }
+    // Photo types (AI, benefits, white, other, real): saved per photo so Admin can place new photos in the standard order.
+    if (b.types && typeof b.types === 'object') {
+      const rows = imgs.filter(u => PHOTO_TYPES.includes(b.types[u])).map(u => c.D.prepare('insert into photo_types(url,type) values(?,?) on conflict(url) do update set type=excluded.type').bind(u, b.types[u]));
+      if (rows.length) try { await c.D.batch(rows); } catch { /* the product itself is saved */ }
+    }
     if (b.id && active && before && before.stock <= 0 && stock > 0) await notifyRestock(c, +b.id);
     return J({ ok: 1 });
   },

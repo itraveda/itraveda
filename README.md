@@ -1,3 +1,65 @@
+# Latest update: Hindi font (v32)
+
+No database step. The Hindi text (tagline, product Hindi names) no longer loads the Noto Serif Devanagari font from Google; it uses the font already on the visitor's phone or computer (Noto, Kohinoor, Devanagari Sangam, Nirmala UI or Mangal). One download less on the first visit. To bring the Google font back, add `&family=Noto+Serif+Devanagari:wght@500` to the font link in `lib/layout.js`. Version is now `?v=24`.
+
+# Latest update: faster site, round 5 (v31)
+
+No database step. Deploy the files.
+- **Lighter product cards.** Every product photo now also has a 360 px copy (`NAME-xs.webp`, about 12 KB instead of 28 KB on average). Cards let the phone or computer pick 360 px or 560 px by its screen, so most phones and normal computers download less than half the bytes for every card on Home, Shop, Collections and "You may also like". Photos made in Admin keep using the card-size copy they already have.
+- Measured on the test database (compressed): page HTML about 3-5 KB, CSS 7 KB, JavaScript 12 KB; photos are by far the biggest part, so they were the last thing worth shrinking.
+
+# Latest update: faster site, round 4 (v30)
+
+No database step. Deploy the files.
+- **Ad clicks now use the cache.** Every ad click carries a different tag (`?fbclid=...`, `?utm_...`, `gclid`, `campaign_id`, `ad_id`), so each one used to miss the page cache and hit the database. The cache now ignores those tags (search and filter words like `?q=` still count). Visitors still see and keep their own tags, so ad tracking is unchanged.
+- **Next page opens faster.** When a visitor hovers or touches a product, collection or Shop link, the browser fetches that page quietly in advance (skipped on Data Saver and 2G).
+- Version is now `?v=23`.
+- Not done on purpose: the Hindi font (Noto Serif Devanagari) is still loaded from Google. Dropping it would save a download on the first visit but change how Hindi text looks, so that is your call.
+
+# Latest update: faster site, round 3 (v29)
+
+No database step. Deploy the files.
+- **Product page photo is lighter.** Every product photo now also has an 800 px copy (`NAME-md.webp`). The big photo on the product page lets the phone or computer pick 800 px or 1200 px by its screen, so many visitors download about half the bytes for the first picture. Photos made in Admin are not affected (they keep a single full photo for the product page).
+- **Early loading.** Every page now sends `Link: preload` headers for `style.css` and `app.js`; Cloudflare turns them into Early Hints, so the browser starts these downloads before the page HTML has fully arrived.
+- Version is now `?v=22`.
+
+# Latest update: faster site, round 2 (v28)
+
+No database step. Deploy the files.
+- **Smaller files.** `app.js` 47 KB -> 37 KB and `style.css` 35 KB -> 34 KB (about 14 KB and 8 KB after compression). **Edit the readable copies in `src/`**, then run `npm i --no-save esbuild` and `node build.mjs` to rebuild `public/app.js` and `public/style.css`, then bump `ASSET_V` in `lib/util.js` and `?v=` in `public/*.html`. (Editing `public/app.js` directly still works but it is unreadable.)
+- **Google Analytics and Meta Pixel load later**: after the first tap or scroll, or after 2.5 seconds at most. Their events are queued until then and sent when the scripts arrive, so nothing is lost; a visitor who leaves within 2.5 seconds without touching the page will not be counted.
+- **Off-screen sections and the footer are not drawn until near the screen** (`content-visibility`), which makes long pages start faster.
+- Version is now `?v=21`.
+
+# Latest update: photo types in Admin + site speed (v27)
+
+Run `npx wrangler d1 execute itraveda-db --remote --file=itraveda_all.sql` once after deploying (safe to run again). It only adds one small table, `photo_types`. Nothing else in the database changes.
+
+**Admin: photo types.** Admin -> Products -> edit a product -> Photos. Choose the **Type** (AI picture, Benefits picture, White background, Other, Real photo) and then add the photo (upload or link). New photos go into this order by themselves: AI -> Benefits -> White -> Other -> Real. The first photo is the main card photo.
+- Every photo has a type menu. Photos added before this update show **Type?** and stay where they are (they sit between White and Other). Set their type and press **Auto-order** to sort the whole list. You can still move photos with the arrows; the order you save is the order the site shows.
+- A product can now have up to **12** photos (it was 8; extra photos used to be dropped silently from the end).
+- Photo types are saved in the `photo_types` table (one row per photo address).
+
+**Admin: faster uploads for the site.** Each uploaded photo is now saved in 3 sizes in R2 (full, `-sm` for cards, `-th` for thumbnails), made in the browser. Before, product cards loaded the full-size photo. Old uploads keep working; if a small copy is missing the full photo is shown. Removing a photo in Admin deletes all 3 copies.
+
+**Site speed.**
+- Google Fonts no longer block the first paint (loaded in the background, text shows at once).
+- The first 4 photos of Shop and Collection pages load immediately (before, all lazy), the rest stay lazy.
+- Big photos re-compressed: 51 of the largest files are about 15% smaller (about 1.5 MB less in total). Version bumped to `?v=20` (`ASSET_V` in `lib/util.js`, `public/*.html`, fallback in `public/app.js`).
+- Not changed on purpose: `app.js` (47 KB) and `style.css` (35 KB) are not minified because there is no build step; they are cached for a year after the first visit. 4 spare photos (`chirantan-12ml-1..4`) are not used by any product; they are kept in `public/products/`.
+
+# Latest update: photo order for every product
+
+Run `itraveda_all.sql` again (section 6). New photo order everywhere: 1) best AI-made picture, 2) picture with the benefits written on it, 3) white-background picture, 4) the rest, 5) real photos last. The first photo is the main card photo. Products that only have real photos keep their order. It is applied once; photo order you change later in Admin is not touched.
+
+# Earlier update: admin sign-in fix + one database file
+
+- **Fixed: admin sign-in and "Forgot password?" did nothing.** `public/admin.html` had a JavaScript typo (an apostrophe in "customer's wallet balance"), so none of the page's script ran. Fixed. Sign-in, forgot password, the Turnstile check and dashboard loading now also show a clear message instead of silently returning to the sign-in page.
+- **New: reset admin password without email.** In Cloudflare add the variable `ADMIN_RESET_KEY` (16+ random characters). On the admin sign-in page press *Forgot password? -> Use recovery key instead*, enter the admin email, the key and a new password. If the `ADMIN_EMAIL` account exists but is not an admin yet, this also makes it an admin.
+- **One database file: `itraveda_all.sql`** replaces `schema.sql`, `products_seed.sql` and every `migrate_v*.sql`. Safe to run again and again, on a new or an already-migrated database. It only creates what is missing and never overwrites your prices, stock, coupons, photos you changed, orders or users:
+  `npx wrangler d1 execute itraveda-db --remote --file=itraveda_all.sql`
+  (Products you deleted in Admin come back if they are in the standard list; switch them off instead of deleting.)
+
 # Itraveda: Cloudflare Pages + D1
 
 Server-rendered storefront (good for SEO) on Cloudflare Pages Functions and D1 (SQLite).
@@ -108,6 +170,7 @@ No database change. Replace the files and deploy.
 |---|---|
 | `JWT_SECRET` | long random string (required) |
 | `ADMIN_EMAIL` | your email; also receives order and contact emails |
+| `ADMIN_RESET_KEY` | optional: 16+ random characters, lets you reset the admin password without email (admin sign-in page -> Forgot password? -> Use recovery key) |
 | `SITE_URL` | `https://yourdomain.com` (used in emails, sitemap, SEO) |
 | `RESEND_KEY`, `MAIL_FROM` | email, e.g. `Itraveda <orders@yourdomain.com>` (resend.com, verify your domain) |
 | `RZP_KEY`, `RZP_SECRET`, `RZP_WEBHOOK_SECRET` | Razorpay |

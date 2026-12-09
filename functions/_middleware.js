@@ -11,6 +11,14 @@ const SECURITY = {
   // No plugins, no <base> tricks, nobody can frame the site, forms only post back to this site.
   'content-security-policy': "object-src 'none'; base-uri 'self'; frame-ancestors 'none'; form-action 'self'"
 };
+// Ad links carry a different tracking tag on every click (?fbclid=..., ?utm_...). The page is the same, so the cache ignores those tags
+// (the visitor's own address bar and the browser script still see them).
+const TRACK = /^(utm_|fbclid$|gclid$|gbraid$|wbraid$|msclkid$|igshid$|campaign_id$|ad_id$|adset_id$|mc_)/i;
+const cacheKey = request => {
+  const u = new URL(request.url); let hit = false;
+  for (const k of [...u.searchParams.keys()]) if (TRACK.test(k)) { u.searchParams.delete(k); hit = true; }
+  return hit ? new Request(u.toString(), { method: 'GET' }) : request;
+};
 const secure = res => {
   const h = new Headers(res.headers);
   for (const k in SECURITY) if (!h.has(k)) h.set(k, SECURITY[k]);
@@ -19,12 +27,12 @@ const secure = res => {
 
 export async function onRequest(ctx) {
   const { request } = ctx;
-  let cache = null;
-  try { if (request.method === 'GET' && !request.headers.has('authorization') && typeof caches !== 'undefined') cache = caches.default; } catch { cache = null; }
-  if (cache) { try { const hit = await cache.match(request); if (hit) return secure(hit); } catch { /* fall through to a normal response */ } }
+  let cache = null, key = request;
+  try { if (request.method === 'GET' && !request.headers.has('authorization') && typeof caches !== 'undefined') cache = caches.default; key = cacheKey(request); } catch { cache = null; }
+  if (cache) { try { const hit = await cache.match(key); if (hit) return secure(hit); } catch { /* fall through to a normal response */ } }
   const res = await ctx.next();
   if (cache && res.status === 200 && /(^|[\s,])public/i.test(res.headers.get('cache-control') || '') && !res.headers.has('set-cookie')) {
-    try { ctx.waitUntil(cache.put(request, res.clone())); } catch { /* caching is best effort */ }
+    try { ctx.waitUntil(cache.put(key, res.clone())); } catch { /* caching is best effort */ }
   }
   return secure(res);
 }

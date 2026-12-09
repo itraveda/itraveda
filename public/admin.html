@@ -38,6 +38,7 @@ label.chk input{width:auto;margin:0}
 .logo-s{text-align:center;color:var(--mute);margin:2px 0 22px;font-size:13px}
 .login-card form{display:grid;gap:14px}
 .msg{min-height:18px;margin:0;font-size:13px;color:var(--err)}
+.msg.ok{color:#1f7a3d}
 
 /* shell */
 .app{display:grid;grid-template-columns:232px 1fr;min-height:100vh}
@@ -166,7 +167,7 @@ label.chk input{width:auto;margin:0}
 .toast.bad{background:var(--err)}
 
 input.qe{width:78px;text-align:right;padding:5px 7px}
-.gal{display:flex;flex-wrap:wrap;gap:10px;margin:8px 0}.gt{position:relative;width:96px;border:1px solid var(--line,#e6dccb);border-radius:10px;overflow:hidden;background:#fff}.gt img{width:96px;height:96px;object-fit:cover;display:block}.gt em{position:absolute;top:4px;left:4px;background:#b8893b;color:#fff;font-size:10px;font-style:normal;padding:1px 6px;border-radius:99px}.gt div{display:flex}.gt button{flex:1;border:0;background:#f6efe2;padding:8px 0;cursor:pointer;font-size:13px;min-height:36px}.gt button:disabled{opacity:.35}
+.gal{display:flex;flex-wrap:wrap;gap:10px;margin:8px 0}.gt{position:relative;width:96px;border:1px solid var(--line,#e6dccb);border-radius:10px;overflow:hidden;background:#fff}.gt img{width:96px;height:96px;object-fit:cover;display:block}.gt em{position:absolute;top:4px;left:4px;background:#b8893b;color:#fff;font-size:10px;font-style:normal;padding:1px 6px;border-radius:99px}.gt div{display:flex}.gt button{flex:1;border:0;background:#f6efe2;padding:8px 0;cursor:pointer;font-size:13px;min-height:36px}.gt button:disabled{opacity:.35}.gt select{width:100%;border:0;border-top:1px solid #eadfca;background:#fff;font-size:12px;padding:7px 2px;min-height:34px}.gt select.no{background:#fff4d6}
 .shp{display:grid;gap:8px}.shp label{margin:0}.srbox{border:1px dashed #b8893b;border-radius:10px;padding:10px 12px;margin-top:6px;display:grid;gap:6px}.srbox small{opacity:.75}.trkres{font-size:13px}
 #login form[hidden]{display:none}.center{text-align:center}
 @media(max-width:900px){
@@ -195,8 +196,13 @@ input.qe{width:78px;text-align:right;padding:5px 7px}
     <form id="lf"><label>Admin email<input name="email" type="email" required autocomplete="username"></label>
     <label>Password<input name="password" type="password" required autocomplete="current-password"></label>
     <button class="btn block">Sign in</button><p class="msg" id="lm" role="alert"></p><p class="center"><button type="button" class="lnk" id="fgo">Forgot password?</button></p></form>
-    <form id="ff" hidden><label>Admin email<input name="email" type="email" required autocomplete="username"></label><div id="ff2" hidden><label>6-digit code from your email<input name="code" inputmode="numeric" maxlength="6" autocomplete="one-time-code"></label><label>New password<input name="password" type="password" autocomplete="new-password"><small class="hint">8+ characters with a letter and a number.</small></label></div>
-    <button class="btn block" id="ffb">Send reset code</button><p class="msg" id="fm" role="alert"></p><p class="center"><button type="button" class="lnk" id="fback">Back to sign in</button></p></form>
+    <form id="ff" hidden><label>Admin email<input name="email" type="email" required autocomplete="username"></label>
+    <div id="ff2" hidden><label>6-digit code from your email<input name="code" inputmode="numeric" maxlength="6" autocomplete="one-time-code"></label></div>
+    <div id="ff3" hidden><label>Recovery key<input name="key" type="password" autocomplete="off"><small class="hint">The ADMIN_RESET_KEY you saved in Cloudflare (Settings → Variables and Secrets).</small></label></div>
+    <div id="ffp" hidden><label>New password<input name="password" type="password" autocomplete="new-password"><small class="hint">8+ characters with a letter and a number.</small></label></div>
+    <button class="btn block" id="ffb">Send reset code</button><p class="msg" id="fm" role="alert"></p>
+    <p class="center"><button type="button" class="lnk" id="fres" hidden>Send the code again</button> <button type="button" class="lnk" id="frk">Use recovery key instead</button></p>
+    <p class="center"><button type="button" class="lnk" id="fback">Back to sign in</button></p></form>
   </div>
 </div>
 
@@ -228,17 +234,28 @@ let tt; const toast = (m, bad) => { const t = $('#toast'); t.textContent = m; t.
 
 /* ---------- api ---------- */
 let TS = null;
-async function ts() {
-  if (TS === null) TS = (await fetch('/api/config').then(r => r.json()).catch(() => ({}))).ts || '';
-  if (!TS) return '';
-  await new Promise(r => { if (window.turnstile) return r(); const s = document.createElement('script'); s.src = 'https://challenges.cloudflare.com/turnstile/v0/api.js?render=explicit'; s.onload = r; document.head.append(s); });
-  return new Promise(res => { const d = document.createElement('div'); d.style.cssText = 'position:fixed;left:50%;bottom:60px;transform:translateX(-50%);z-index:90'; document.body.append(d); turnstile.render(d, { sitekey: TS, callback: t => { res(t); d.remove(); } }); });
+async function ts() { // Turnstile check; if it cannot load or fails, return '' so the page never freezes (the server decides what to do)
+  try {
+    if (TS === null) TS = (await fetch('/api/config').then(r => r.json()).catch(() => ({}))).ts || '';
+    if (!TS) return '';
+    await new Promise(r => { if (window.turnstile) return r(); const s = document.createElement('script'); s.src = 'https://challenges.cloudflare.com/turnstile/v0/api.js?render=explicit'; s.onload = r; s.onerror = r; document.head.append(s); });
+    if (!window.turnstile) return '';
+    return await new Promise(res => {
+      const d = document.createElement('div'); d.style.cssText = 'position:fixed;left:50%;bottom:60px;transform:translateX(-50%);z-index:90'; document.body.append(d);
+      let tm; const done = t => { clearTimeout(tm); d.remove(); res(typeof t === 'string' ? t : ''); };
+      tm = setTimeout(done, 30000);
+      turnstile.render(d, { sitekey: TS, callback: done, 'error-callback': () => done(''), 'expired-callback': () => done('') });
+    });
+  } catch { return ''; }
 }
 async function api(p, b) {
   if (b && (p === 'login' || p === 'otp')) b.ts = await ts();
-  const r = await fetch('/api/' + p, { method: b ? 'POST' : 'GET', headers: { 'content-type': 'application/json', authorization: 'Bearer ' + tok() }, body: b && JSON.stringify(b) });
-  const j = await r.json().catch(() => ({ error: 'bad response' }));
-  if (r.status === 401 && p !== 'login') { localStorage.removeItem('itr_t'); location.reload(); }
+  let r, j;
+  try {
+    r = await fetch('/api/' + p, { method: b ? 'POST' : 'GET', headers: { 'content-type': 'application/json', authorization: 'Bearer ' + tok() }, body: b && JSON.stringify(b) });
+    j = await r.json().catch(() => ({ error: 'The server sent an unexpected reply (HTTP ' + r.status + '). Please try again.' }));
+  } catch { return { error: 'No connection. Check your internet and try again.' }; }
+  if (r.status === 401 && p !== 'login') { localStorage.removeItem('itr_t'); try { sessionStorage.setItem('itr_m', 'Your session ended. Please sign in again.'); } catch {} location.reload(); }
   return j;
 }
 const post = async (p, b, ok) => { const r = await api(p, b); if (r.error) toast(r.error, 1); else if (ok) toast(ok); return r; };
@@ -254,9 +271,9 @@ const src = o => { const u = U(o); return [u.utm_source, u.utm_campaign || u.cam
 async function load() {
   const keys = ['stats', 'orders', 'report', 'reviews', 'coupons', 'messages', 'products', 'subscribers', 'customers'];
   const [stats, orders, report, reviews, coupons, messages, products, subs, cust] = await Promise.all(keys.map(k => api('admin/' + k)));
-  if (stats.error) return false;
+  if (stats.error) return stats.error === 'auth' ? 'Your session ended. Please sign in again.' : 'Signed in, but the dashboard could not load: ' + stats.error;
   Object.assign(S, { stats, orders: arr(orders), report: arr(report), reviews: arr(reviews), coupons: arr(coupons), messages: arr(messages), products: arr(products), subs: arr(subs), cust: arr(cust) });
-  return true;
+  return '';
 }
 const reloadOrders = async () => { const [o, s] = await Promise.all([api('admin/orders'), api('admin/stats')]); S.orders = arr(o); if (!s.error) S.stats = s; };
 
@@ -376,15 +393,16 @@ function productForm(p) {
 <label class="full">Notes <span class="hint">comma separated, only from your batch sheet</span><input name="notes" maxlength="200" value="${v('notes')}"></label>
 <label class="full">When to wear <span class="hint">one line, an intention, no promised result</span><input name="intent" maxlength="160" value="${v('intent')}"></label>
 <div class="full"><b>Photos</b> <span class="hint">first photo is the main one on cards and the product page</span><div id="gal" class="gal"></div>
-<div class="up"><input id="gurl" placeholder="Or paste a photo link (https://…)"><button type="button" class="btn ghost sm" data-a="n:gadd">Add link</button></div>
-<div class="up" style="margin-top:8px;flex-wrap:wrap"><input type="file" id="up" accept="image/jpeg,image/png,image/webp,image/gif" multiple style="max-width:240px"><select id="gq" aria-label="Quality"><option value="0.92">Quality: High</option><option value="0.78" selected>Quality: Medium</option><option value="0.55">Quality: Low (smallest)</option></select><select id="gs" aria-label="Size"><option value="1600">Size: Large</option><option value="1000" selected>Size: Standard</option><option value="640">Size: Small</option></select></div><p class="hint" id="gnote">Photos are resized and compressed here before upload.</p></div>
+<p class="hint">Choose the <b>photo type</b> first, then add the photo. New photos go into this order by themselves: AI → Benefits → White → Other → Real. Old photos show “Type?”: set their type and press Auto-order if you want them sorted too.</p>
+<div class="up"><input id="gurl" placeholder="Or paste a photo link (https://…)"><button type="button" class="btn ghost sm" data-a="n:gadd">Add link</button><button type="button" class="btn ghost sm" data-a="n:gauto" title="Sort all photos: AI, Benefits, White, Other, Real">Auto-order</button></div>
+<div class="up" style="margin-top:8px;flex-wrap:wrap"><select id="gt" aria-label="Photo type for the next photo">${PT.map(([k, n]) => `<option value="${k}" ${k === LASTT ? 'selected' : ''}>Type: ${n}</option>`).join('')}</select><input type="file" id="up" accept="image/jpeg,image/png,image/webp,image/gif" multiple style="max-width:240px"><select id="gq" aria-label="Quality"><option value="0.92">Quality: High</option><option value="0.78" selected>Quality: Medium</option><option value="0.55">Quality: Low (smallest)</option></select><select id="gs" aria-label="Size"><option value="1600">Size: Large</option><option value="1000" selected>Size: Standard</option><option value="640">Size: Small</option></select></div><p class="hint" id="gnote">Photos are resized and compressed here before upload.</p></div>
 <label class="full">Description <span class="hint">do not claim cures or income</span><textarea name="desc" rows="4" maxlength="2000">${v('desc')}</textarea></label>
 <label class="chk full"><input type="checkbox" name="active" ${p.id ? (p.active ? 'checked' : '') : 'checked'}> Live on the website</label>
 <footer><button type="button" class="btn ghost" data-a="mclose">Cancel</button><button class="btn">Save product</button></footer></form>`;
   openModal();
-  GAL = jparse(p.images, []).filter(Boolean); if (!GAL.length && p.img) GAL = [p.img]; GREM = []; drawGal();
+  GAL = jparse(p.images, []).filter(Boolean); if (!GAL.length && p.img) GAL = [p.img]; GREM = []; GTYPE = { ...(p.ptypes || {}) }; drawGal();
   $('#pf').onsubmit = async e => {
-    e.preventDefault(); const b = Object.fromEntries(new FormData(e.target)); b.active = e.target.active.checked ? 1 : 0; b.images = GAL;
+    e.preventDefault(); const b = Object.fromEntries(new FormData(e.target)); b.active = e.target.active.checked ? 1 : 0; b.images = GAL; b.types = Object.fromEntries(GAL.filter(u => GTYPE[u]).map(u => [u, GTYPE[u]]));
     if (!b.id) delete b.id; if (!b.slug) b.slug = slugify(b.name);
     const r = await post('admin/product', b, 'Product saved'); if (r.error) return;
     GREM.forEach(u => api('admin/img-delete', { url: u })); closeModal(); S.products = arr(await api('admin/products')); const st = await api('admin/stats'); if (!st.error) S.stats = st; render();
@@ -462,8 +480,18 @@ async function saveShip(id, mark) {
 }
 
 /* ---------- photos: add, remove, reorder, resize and quality ---------- */
-let GAL = [], GREM = [];
-const drawGal = () => { const g = $('#gal'); if (!g) return; g.innerHTML = GAL.map((u, i) => `<div class="gt"><img src="${x(u)}" alt="" loading="lazy">${i === 0 ? '<em>Main</em>' : ''}<div><button type="button" data-a="n:gmv" data-i="${i}" data-d="-1" title="Move earlier" ${i ? '' : 'disabled'}>◀</button><button type="button" data-a="n:gmv" data-i="${i}" data-d="1" title="Move later" ${i < GAL.length - 1 ? '' : 'disabled'}>▶</button><button type="button" data-a="n:grm" data-i="${i}" title="Remove">✕</button></div></div>`).join('') || '<p class="hint">No photos yet.</p>'; };
+let GAL = [], GREM = [], GTYPE = {}, LASTT = 'ai';
+// Photo types: new photos are placed in this order automatically (photos without a type stay where they are, between White and Other).
+const PT = [['ai', 'AI picture'], ['benefits', 'Benefits picture'], ['white', 'White background'], ['other', 'Other'], ['real', 'Real photo']], PT_SHORT = { ai: 'AI', benefits: 'Benefits', white: 'White', other: 'Other', real: 'Real' }, PT_RANK = { ai: 1, benefits: 2, white: 3, other: 4, real: 5 };
+const prank = u => PT_RANK[GTYPE[u]] ?? 3.5;
+function placePhoto(u) { // put the photo after every photo that belongs before it or with it
+  const i = GAL.indexOf(u); if (i >= 0) GAL.splice(i, 1);
+  const r = prank(u); let at = GAL.findIndex(v => prank(v) > r); if (at < 0) at = GAL.length; GAL.splice(at, 0, u);
+}
+const autoOrder = () => { GAL = GAL.map((u, i) => [u, i]).sort((a, b) => prank(a[0]) - prank(b[0]) || a[1] - b[1]).map(z => z[0]); drawGal(); };
+const drawGal = () => { const g = $('#gal'); if (!g) return; g.innerHTML = GAL.map((u, i) => `<div class="gt"><img src="${x(pimgA(u, 'th'))}" alt="" loading="lazy" width="96" height="96">${i === 0 ? '<em>Main</em>' : ''}<div><button type="button" data-a="n:gmv" data-i="${i}" data-d="-1" title="Move earlier" ${i ? '' : 'disabled'}>◀</button><button type="button" data-a="n:gmv" data-i="${i}" data-d="1" title="Move later" ${i < GAL.length - 1 ? '' : 'disabled'}>▶</button><button type="button" data-a="n:grm" data-i="${i}" title="Remove">✕</button></div><select data-a="n:gtype" data-i="${i}" class="${GTYPE[u] ? '' : 'no'}" aria-label="Photo type"><option value="">Type?</option>${PT.map(([k]) => `<option value="${k}" ${GTYPE[u] === k ? 'selected' : ''}>${PT_SHORT[k]}</option>`).join('')}</select></div>`).join('') || '<p class="hint">No photos yet.</p>'; };
+// small copy for the editor (photos made by this admin have -th copies; the site's own /products/ photos too)
+const pimgA = (u, k) => { const m = /^\/products\/([\w.-]+?)(?:-(?:sm|th))?\.(?:webp|jpg)$/.exec(u); if (m) return `/products/${m[1]}-${k}.webp`; const n = /^\/img\/(p-[a-f0-9-]{36})(?:-(?:sm|th))?\.(webp|jpg)$/.exec(u); return n ? `/img/${n[1]}-${k}.${n[2]}` : u; };
 async function squeeze(file, max, q) { // resize + compress in the browser before upload
   if (file.type === 'image/gif') return file;
   const bmp = await createImageBitmap(file).catch(() => null); if (!bmp) return file;
@@ -472,13 +500,22 @@ async function squeeze(file, max, q) { // resize + compress in the browser befor
   const b = await new Promise(r => c.toBlob(r, 'image/webp', q)) ; return b && b.type === 'image/webp' ? b : await new Promise(r => c.toBlob(r, 'image/jpeg', q));
 }
 async function uploadPhotos(files) {
-  const q = +$('#gq').value, max = +$('#gs').value, note = $('#gnote'); let msg = [];
+  const q = +$('#gq').value, max = +$('#gs').value, type = $('#gt').value, note = $('#gnote'); LASTT = type; let msg = [];
   for (const f of files) {
+    if (GAL.length >= 12) { toast('A product can have at most 12 photos', 1); break; }
     note.textContent = 'Uploading ' + f.name + '…'; const b = await squeeze(f, max, q);
     const r = await fetch('/api/admin/upload', { method: 'POST', headers: { authorization: 'Bearer ' + tok(), 'content-type': b.type }, body: b }).then(r => r.json()).catch(() => ({ error: 'Upload failed' }));
-    if (r.url) { GAL.push(r.url); msg.push(`${Math.round(f.size / 1024)} KB → ${Math.round(b.size / 1024)} KB`); } else toast(r.error, 1);
+    if (!r.url) { toast(r.error, 1); continue; }
+    if (/^\/img\/p-/.test(r.url) && /^image\/(webp|jpeg)$/.test(b.type)) { // small + thumbnail copies, so product cards load fast
+      const base = r.url.slice(5).replace(/\.\w+$/, '');
+      for (const [v, px] of [['sm', 560], ['th', 160]]) {
+        note.textContent = 'Making ' + v + ' copy of ' + f.name + '…'; const s = await squeeze(f, px, 0.7);
+        if (s.type === b.type) await fetch('/api/admin/upload', { method: 'POST', headers: { authorization: 'Bearer ' + tok(), 'content-type': s.type, 'x-base': base, 'x-variant': v }, body: s }).catch(() => {});
+      }
+    }
+    GTYPE[r.url] = type; GAL.push(r.url); placePhoto(r.url); msg.push(`${PT_SHORT[type]}: ${Math.round(f.size / 1024)} KB → ${Math.round(b.size / 1024)} KB`);
   }
-  note.textContent = msg.length ? 'Uploaded: ' + msg.join(', ') : ''; drawGal();
+  note.textContent = msg.length ? 'Uploaded and placed in order. ' + msg.join(', ') : ''; drawGal();
 }
 
 /* ---------- wallet & referrals ---------- */
@@ -535,7 +572,7 @@ async function drawSettings() {
 <label class="chk"><input type="checkbox" name="wallet_on" ${on('wallet_on')}> Wallet on (signup bonus, spending)</label><label class="chk"><input type="checkbox" name="ref_on" ${on('ref_on')}> Referral codes on</label>
 ${n('signup_bonus', 'Signup bonus ₹', 'every new account')}${n('bonus_months', 'Signup bonus valid for (months)', '0 = never expires')}${n('ref_bonus', 'Referral reward ₹', 'paid to BOTH people; the new friend gets this instead of the signup bonus')}${n('ref_months', 'Referral money valid for (months)')}${n('ref_cap', 'Most referral rewards one person can earn')}
 <label>When is the referrer paid?<select name="ref_when"><option value="signup" ${s.ref_when === 'signup' ? 'selected' : ''}>When the friend signs up</option><option value="first_order" ${s.ref_when === 'first_order' ? 'selected' : ''}>After the friend's first order (safer)</option></select></label>
-${n('wallet_pct', 'Wallet money usable per order (% of customer's wallet balance)')}${n('max_off', 'Coupon + wallet together, most ₹ off per order')}${n('bonus_ip_limit', 'Bonuses per internet connection per day', 'stops fake accounts')}</div></div>
+${n('wallet_pct', 'Wallet money usable per order (% of the customer\u2019s wallet balance)')}${n('max_off', 'Coupon + wallet together, most ₹ off per order')}${n('bonus_ip_limit', 'Bonuses per internet connection per day', 'stops fake accounts')}</div></div>
 <div class="card sec"><h2>Social media</h2><p class="hint">Shown in the website footer. Full links starting with https://. Leave empty to hide.</p><div class="mf" style="padding:0">${SOC.map(([k, l]) => `<label>${l}<input name="social_${k}" maxlength="200" placeholder="https://" value="${x(s['social_' + k])}"></label>`).join('')}</div></div>
 <div class="card sec"><h2>Shipping</h2><p class="hint">Shiprocket: ${r.sr ? '<b>connected</b>' : 'not connected (add SR_EMAIL and SR_PASSWORD, an API user, in Cloudflare Pages → Settings → Variables)'}. ${r.srWebhook ? 'Webhook token is set.' : 'For automatic status updates add SR_WEBHOOK_TOKEN and give Shiprocket the webhook URL.'}<br>Webhook URL: <code>${x(r.origin)}/api/sr-webhook</code> (header <code>x-api-key</code>)</p>
 <div class="mf" style="padding:0"><label>Shiprocket pickup location name<div class="up"><input name="sr_pickup" maxlength="80" value="${x(s.sr_pickup)}" list="srp"><datalist id="srp"></datalist><button type="button" class="btn ghost sm" data-a="n:srp">Load mine</button></div></label>
@@ -577,8 +614,9 @@ document.addEventListener('click', async e => {
   else if (act === 'trackr') { const r = await api('admin/order-track?id=' + id); const el = $('#tr' + id); if (r.error) return toast(r.error, 1); el.innerHTML = r.live ? `<p><b>${x(r.live.status || '')}</b></p>${arr(r.live.activities).map(z => `<small>${x(z.date || '')} · ${x(z.activity || '')} ${x(z.location || '')}</small>`).join('<br>')}` : '<small>No live scans yet. Use the courier link.</small>'; await reloadOrders(); }
   else if (act === 'invmail') { let to = a.dataset.to; if (!to) { to = prompt('Customer email to send the invoice to:', ''); if (!to) return; } else if (!confirm('Email the invoice to ' + to + '?')) return; await post('admin/order-invoice-mail', { id, to }, 'Invoice emailed'); }
   else if (act === 'gmv') { const i = +a.dataset.i, j = i + +a.dataset.d; if (GAL[j]) { [GAL[i], GAL[j]] = [GAL[j], GAL[i]]; drawGal(); } }
-  else if (act === 'grm') { const [u] = GAL.splice(+a.dataset.i, 1); if (/^\/img\//.test(u)) GREM.push(u); drawGal(); }
-  else if (act === 'gadd') { const v = $('#gurl').value.trim(); if (!/^(https:\/\/|\/img\/)/.test(v)) return toast('Paste a link starting with https://', 1); GAL.push(v); $('#gurl').value = ''; drawGal(); }
+  else if (act === 'grm') { const [u] = GAL.splice(+a.dataset.i, 1); delete GTYPE[u]; if (/^\/img\//.test(u)) GREM.push(u); drawGal(); }
+  else if (act === 'gadd') { const v = $('#gurl').value.trim(); if (!/^(https:\/\/|\/img\/)/.test(v)) return toast('Paste a link starting with https://', 1); if (GAL.includes(v)) return toast('That photo is already added', 1); if (GAL.length >= 12) return toast('A product can have at most 12 photos', 1); LASTT = $('#gt').value; GTYPE[v] = LASTT; GAL.push(v); placePhoto(v); $('#gurl').value = ''; drawGal(); }
+  else if (act === 'gauto') autoOrder();
   else if (act === 'wopen') walletModal(id);
   else if (act === 'wfreeze') { const r = await post('admin/wallet-freeze', { id, off: +a.dataset.off }, 'Updated'); if (!r.error) { await loadUsers(); walletModal(id); drawWallet(); } }
   else if (act === 'rcode' || act === 'rset') { let code = ''; if (act === 'rset') { code = prompt('New referral code (4–12 letters or numbers):', ''); if (!code) return; } const r = await post('admin/ref-code', { id, code }, 'Referral code: ' + (code || 'new one made')); if (!r.error) { await loadUsers(); walletModal(id); drawWallet(); } }
@@ -600,6 +638,7 @@ document.addEventListener('click', async e => {
 document.addEventListener('change', async e => {
   const t = e.target;
   if (t.id === 'up') { const fs = [...t.files]; t.value = ''; if (fs.length) uploadPhotos(fs); }
+  else if (t.dataset.a === 'n:gtype') { const u = GAL[+t.dataset.i]; if (!u) return; if (t.value) { GTYPE[u] = t.value; placePhoto(u); } else delete GTYPE[u]; drawGal(); }
   else if (t.dataset.a === 'n:lotexp') { const r = await post('admin/wallet-lot', { lot_id: +t.dataset.id, exp: t.value.trim() }, 'Expiry updated'); if (!r.error) { await loadUsers(); drawWallet(); } }
 });
 
@@ -645,25 +684,54 @@ window.addEventListener('hashchange', () => { if (!$('#app').hidden) render(); }
 $('#rf').onclick = async () => { $('#rf').disabled = true; await load(); render(); $('#rf').disabled = false; toast('Refreshed'); };
 $('#so').onclick = () => { localStorage.removeItem('itr_t'); location.reload(); };
 $('#lf').onsubmit = async e => {
-  e.preventDefault(); const btn = $('#lf button'); btn.disabled = true; $('#lm').textContent = '';
-  const r = await api('login', Object.fromEntries(new FormData(e.target)));
-  if (r.token && r.user.role === 'admin') { localStorage.setItem('itr_t', r.token); await boot(); }
-  else $('#lm').textContent = r.token ? 'This account is not an admin.' : (r.error || 'Could not sign in');
+  e.preventDefault(); const btn = $('#lf button'); btn.disabled = true; $('#lm').className = 'msg'; $('#lm').textContent = '';
+  try {
+    const r = await api('login', Object.fromEntries(new FormData(e.target)));
+    if (r.token && r.user.role === 'admin') { localStorage.setItem('itr_t', r.token); await boot(); }
+    else { $('#lm').className = 'msg err'; $('#lm').textContent = r.token ? 'This account is not an admin. Use "Forgot password? → Use recovery key" with the store owner email to make it admin.' : (r.error || 'Could not sign in'); }
+  } catch (err) { $('#lm').className = 'msg err'; $('#lm').textContent = 'Something went wrong. Please try again.'; }
   btn.disabled = false;
 };
-$('#fgo').onclick = () => { $('#lf').hidden = true; $('#ff').hidden = false; };
-$('#fback').onclick = () => { $('#ff').hidden = true; $('#lf').hidden = false; };
-let ffSent = false;
+/* forgot password: mode 'mail' (step 1 send code, step 2 code + new password) or 'key' (recovery key + new password) */
+let ffMode = 'mail', ffSent = false;
+const ffShow = () => {
+  $('#ff2').hidden = !(ffMode === 'mail' && ffSent); $('#ff3').hidden = ffMode !== 'key'; $('#ffp').hidden = !(ffMode === 'key' || ffSent);
+  $('#fres').hidden = !(ffMode === 'mail' && ffSent); $('#frk').textContent = ffMode === 'key' ? 'Use email code instead' : 'Use recovery key instead';
+  $('#ffb').textContent = ffMode === 'key' ? 'Save new password' : (ffSent ? 'Save new password' : 'Send reset code');
+};
+const ffReset = () => { ffMode = 'mail'; ffSent = false; $('#fm').textContent = ''; $('#fm').className = 'msg'; $('#ff').reset(); ffShow(); };
+$('#fgo').onclick = () => { ffReset(); $('#lf').hidden = true; $('#ff').hidden = false; };
+$('#fback').onclick = () => { ffReset(); $('#ff').hidden = true; $('#lf').hidden = false; };
+$('#frk').onclick = () => { ffMode = ffMode === 'key' ? 'mail' : 'key'; ffSent = false; $('#fm').textContent = ''; ffShow(); };
+const ffErr = t => { const m = $('#fm'); m.className = 'msg err'; m.textContent = t; };
+const ffSendCode = async () => {
+  const m = $('#fm'), em = $('#ff [name=email]').value.trim(); m.className = 'msg'; m.textContent = '';
+  const r = await api('otp', { email: em, purpose: 'reset' });
+  if (r.error) return ffErr(r.error);
+  ffSent = true; ffShow(); m.className = 'msg ok'; m.textContent = 'If that email has an account, a 6-digit code was sent (check Spam too). Enter it below with your new password.';
+};
+$('#fres').onclick = async () => { $('#fres').disabled = true; await ffSendCode(); setTimeout(() => $('#fres').disabled = false, 15000); };
 $('#ff').onsubmit = async e => {
-  e.preventDefault(); const d = Object.fromEntries(new FormData(e.target)), m = $('#fm'); $('#ffb').disabled = true; m.className = 'msg';
-  const r = ffSent ? await api('reset', d) : await api('otp', { email: d.email, purpose: 'reset' });
-  $('#ffb').disabled = false;
-  if (r.error) { m.className = 'msg err'; m.textContent = r.error; return; }
-  if (!ffSent) { ffSent = true; $('#ff2').hidden = false; $('#ffb').textContent = 'Save new password'; m.className = 'msg ok'; m.textContent = 'If that email has an account, we sent a code. Enter it with your new password.'; }
-  else { ffSent = false; $('#ff2').hidden = true; $('#ffb').textContent = 'Send reset code'; $('#ff').hidden = true; $('#lf').hidden = false; $('#lm').className = 'msg ok'; $('#lm').textContent = 'Password updated. Sign in with the new password.'; }
+  e.preventDefault(); const d = Object.fromEntries(new FormData(e.target)), m = $('#fm'); $('#ffb').disabled = true; m.className = 'msg'; m.textContent = '';
+  try {
+    if (ffMode === 'mail' && !ffSent) { await ffSendCode(); return; }
+    if (ffMode === 'key' ? !String(d.key || '').trim() : !/^\d{6}$/.test(String(d.code || '').trim())) return ffErr(ffMode === 'key' ? 'Enter the recovery key.' : 'Enter the 6-digit code from the email.');
+    if (!/^(?=.*[A-Za-z])(?=.*\d).{8,100}$/.test(d.password || '')) return ffErr('Password needs 8+ characters with at least one letter and one number.');
+    const r = ffMode === 'key' ? await api('admin-reset', { email: d.email, key: d.key, password: d.password }) : await api('reset', { email: d.email, code: String(d.code).trim(), password: d.password });
+    if (r.error) return ffErr(r.error);
+    ffReset(); $('#ff').hidden = true; $('#lf').hidden = false; $('#lm').className = 'msg ok'; $('#lm').textContent = 'Password updated. Sign in with the new password.';
+  } catch (err) { ffErr('Something went wrong. Please try again.'); }
+  finally { $('#ffb').disabled = false; }
 };
 async function boot() {
-  if (!tok() || !await load()) { $('#login').hidden = false; $('#app').hidden = true; return; }
+  let note = ''; try { note = sessionStorage.getItem('itr_m') || ''; sessionStorage.removeItem('itr_m'); } catch {}
+  const err = tok() ? await load() : '';
+  if (!tok() || err) {
+    if (err) localStorage.removeItem('itr_t');
+    $('#login').hidden = false; $('#app').hidden = true;
+    const t = err || note; if (t) { $('#lm').className = 'msg err'; $('#lm').textContent = t; }
+    return;
+  }
   $('#login').hidden = true; $('#app').hidden = false; api('admin/settings').then(r => { if (r.s) { S.set = r.s; if (location.hash === '#orders') render(); } }); render();
 }
 boot();
