@@ -3,7 +3,66 @@
 Server-rendered storefront (good for SEO) on Cloudflare Pages Functions and D1 (SQLite).
 Payments: Razorpay, Cashfree and Cash on Delivery. The whole site is in English; only the tagline is in Hindi.
 
-## What changed in this version
+## v18: security hardening + speed
+Nothing breaks if you skip the database step. Optional: run `migrate_v13.sql` once (extra indexes only).
+**Security**
+- **Security headers on every page and API answer.** Before, `public/_headers` only covered static files; pages and the API are made by Functions and got no headers. The new `functions/_middleware.js` adds them everywhere: no framing (clickjacking), `nosniff`, referrer policy, HSTS for one year, and a Content-Security-Policy that blocks plugins, `<base>` tricks and framing and keeps forms posting to this site only. (A full script-source policy is not added on purpose: Razorpay, Cashfree, Analytics, Meta Pixel and Turnstile need inline and third-party scripts, and a wrong policy would stop payments.)
+- **Rate limiter is atomic.** Two requests at the same instant could both pass a limit before; now one SQL statement counts and decides.
+- **Login:** extra limits per email (30 per 15 min) and per internet connection (60 per 15 min) against guessing spread over many IPs; an unknown email now takes the same time as a wrong password, so timing no longer shows which emails have accounts.
+- Admin routes use the role that was just re-read from the database (one query less per admin call, same protection).
+- The invoice can no longer fail with a server error if the site address is too long for the QR generator.
+**Speed**
+- **Edge cache** for public pages (2 min), the product list and uploaded photos, so most visits do not touch D1 or R2. Pages with a sign-in, cart, checkout, orders, invoices, admin and anything with an Authorization header are never cached. Prices and stock are always re-checked by the server when an order is placed.
+- Reordering products is one batched write instead of one query per product.
+- Browser cache version bumped (`VER` = 15).
+**Please check on your side (cannot be fixed in code):** `JWT_SECRET` must be a long random string (40+ characters); keep `RESEND_KEY`, `RZP_SECRET`, `CF_SECRET` and `SR_PASSWORD` only in Cloudflare variables, never in the repo; turn on Turnstile (`TURNSTILE_SITEKEY` + `TURNSTILE_SECRET`) to stop bots on signup, login and orders.
+
+## v17: ITRA100 gone for good + audit fixes
+No database change is required (running `migrate_v12.sql` once is still good to clean old rows, but not needed).
+- **ITRA100** is now blocked in the code itself (`RETIRED_COUPONS` in `lib/site.js`): checkout refuses it, it is deleted from the database automatically (when anyone tries it, and whenever Admin → Coupons is opened), and Admin cannot create it again. NEW10, ITRAVEDA25 and every other coupon are untouched.
+- Late payment on an order that had already expired now takes the coupon use back again, so a once-per-customer coupon (like NEW10) cannot be used twice that way.
+- A malformed cart line in an order request no longer causes a server error.
+- Setting "Coupon + wallet most ₹ off" to 0 now means no limit for the wallet too (before, it blocked the wallet while the coupon had no limit).
+- The gift add-on page is no longer listed in `sitemap.xml`; `/signature.png` is served without invoking a Function.
+- Browser cache version bumped (`VER` in `lib/layout.js`) so visitors get the new `app.js` at once.
+
+## v16: ITRA100 removed
+Run `migrate_v12.sql` (or press Delete next to ITRA100 in Admin → Coupons). The top-bar offer, the coupon strip on product pages, the cart note and the checkout chip for it are gone. NEW10 (new customers), ITRAVEDA25 (secret) and every other coupon stay active.
+
+## v15: professional invoice, signature + stamp, verification, invoice by email
+No database change. Replace the files and deploy.
+- **Invoice** (`/invoice/<order ref>`): redesigned A4 layout that prints on one page and reads well on a phone. Seller block with legal name, address and GSTIN, buyer and delivery address, item table with HSN, totals with coupon / wallet / online discount, amount in words, GST summary (CGST+SGST or IGST), amount paid or balance due, terms, and a signature block: **"For VINDHYA ENTERPRISES"** with the proprietor's signature (`public/signature.png`, also embedded in `lib/sign.js`) and a round blue company stamp (drawn by `stamp()` in `lib/invoice.js`). No external fonts or images, so it loads fast.
+- **Verification.** Every invoice has a QR code and a code like `12-A1B2C3D4E5` (a keyed hash, so nobody can invent one). `/verify/<code>` confirms the invoice is genuine and shows invoice number, date, value, payment state and the buyer's name hidden as `R•••• K••••`; no address or phone is shown. `/verify` lets someone type the code in. A cancelled order shows as cancelled.
+- **Invoice by email.** When an order is placed (COD) or paid online, the customer's confirmation email carries the invoice as an attached file (open it in a browser, Print / Save as PDF) plus links to view and verify it. In Admin → Orders there is an **Email invoice** button to send it again or to another address (needs `RESEND_KEY` and `MAIL_FROM`).
+- Variables (optional): `BIZ_LEGAL` = legal name on invoices and the stamp (default `Vindhya Enterprises`), `BIZ_CITY` = city on the stamp (default: first part of `BIZ_ADDR`). Keep `GSTIN`, `HSN`, `GST_RATE`, `SELLER_STATE` set as before.
+- To change the signature, replace `public/signature.png` and the string in `lib/sign.js` (PNG with transparent background, about 270 px wide).
+
+## v14: Itraveda Wallet, referral, secret coupon, expenses, shipping, address rules
+**Run `migrate_v11.sql` before deploying** (after `migrate_v10.sql`; new database: schema, v2…v10, seed, then v11):
+`npx wrangler d1 execute itraveda-db --remote --file=migrate_v11.sql`
+- **Itraveda Wallet.** Every new account gets ₹100 that expires in 3 months. Wallet pays up to 50% of an order (after the coupon); coupon + wallet never take off more than ₹500 per order. Cancelled or expired orders give the wallet money back. Each credit has its own expiry and the one expiring first is used first. Admin → Wallet: add/remove money, change a credit's expiry, pause a customer's wallet, see history, set or regenerate referral codes.
+- **Referral.** Each customer gets a code (first 4 letters of the first name + 100, e.g. RAHU100; a taken code changes its last letter). A friend enters it at signup (or opens `/account?ref=CODE`): friend and referrer each get ₹100. The friend gets ₹100 in total, never signup bonus + referral. A code can be used once per new account; a person can earn at most 10 rewards; only 3 bonus accounts per internet connection per day. Admin → Settings can switch "pay the referrer after the friend's first order" (safer against fake accounts).
+- **Coupons.** `NEW10`: 10% off, max ₹500, only for a signed-in customer with no earlier order, once per customer, together with wallet. `ITRAVEDA25` (25% off, max ₹500) is **secret**: it works only for accounts you add in Admin → Coupons → Accounts; everyone else sees "not valid". Coupons now have: new-customer-only, once-per-customer, max ₹ off, secret, delete.
+- **Settings** (Admin → Settings): wallet and referral rules, social media links (footer), Shiprocket pickup name and parcel size, which couriers appear.
+- **Expenses** (Admin → Expenses): add cost rows (making, packing, shipping, marketing, coupon cost…), set each product's making cost in Products → Edit, see sales, profit, coupon and wallet cost. "Share with partners" makes a read-only link `/share/expenses/<token>` and a Google Sheets formula `=IMPORTDATA("…?csv=1")`: paste it in a Google Sheet in your Gmail account and share that sheet from Google. "Make a new link" or "Turn sharing off" stops the old link.
+- **Products** (Admin → Products): several photos per product with add / remove / move / main photo, resize and quality choice before upload, making cost, display order (▲ ▼), copy as a new size, delete.
+- **Admin account**: change password (My account) and "Forgot password?" on the sign-in page (needs the email setup).
+- **Address rules.** Checkout asks for name, mobile, email, pin code, city, state, house/street and area as separate boxes (the same fields Shiprocket needs). Rules: real-looking name, 10-digit Indian mobile (not 9999999999, 1234567890 …), pin must exist and match the state (India Post directory; skipped quietly if it is unreachable), address not junk. The pin fills city and state.
+- **Shipping and tracking.** Admin → Orders → Shipping & tracking: courier (Shiprocket, India Post, Delhivery, DTDC, Blue Dart, Other), AWB, link, status note, "Save & mark shipped". The customer sees courier, number, link and live scans on the order page and in My Account.
+  **Shiprocket:** add `SR_EMAIL` and `SR_PASSWORD` (a Shiprocket **API user**) in Cloudflare Pages → Variables, set the pickup location name in Settings, then "Send to Shiprocket" creates the order with every field filled from the checkout, assigns a courier + AWB; "Request pickup" and "Get label" are there too. For automatic status updates add `SR_WEBHOOK_TOKEN` and give Shiprocket the URL `https://yourdomain/api/sr-webhook` with header `x-api-key`. The Shiprocket calls follow its public API but could only be tested against a stand-in, so place one real test order first.
+
+## v13: price list, sizes, MRP, coupon, mobile
+**Run `migrate_v10.sql` before deploying** (after `migrate_v9.sql`; new database: schema, v2…v9, `products_seed.sql`, then v10):
+`npx wrangler d1 execute itraveda-db --remote --file=migrate_v10.sql`
+- **61 products from the price list**: 9 natural attars × 3 / 6 / 12 ml, 5 Sankalp (Ved Mantra) attars × 6 / 12 ml, 10 perfumes × 50 / 100 ml, plus Gulab Jal, Diffuser, Camphor, Car Fragrance Cone. One card per fragrance; the product page has size buttons showing each size's price, MRP and % off.
+- **MRP**: new `mrp` column (struck-through price, % off badge). Selling price = `price`. Admin → Products has MRP, price and stock editable right in the table.
+- **Coupons**: the ₹100 coupon `ITRA100` was removed in v16 (run `migrate_v12.sql`). Coupons can be a fixed rupee amount or a percentage. To advertise a public coupon in the top bar, product pages and cart again, set `SITE.coupon` in `lib/site.js`.
+- Old addresses (`/product/khus-traditional-itr` …) redirect to the new pages. Category "Pooja & Gifts" is now "Pooja & Home". Coastal Reign, Khushboo lamp/pouch, gift box and Bhimseni are switched off (not in the list).
+- **Set real stock** for every size in Admin: new and empty rows start at 50.
+- **Check before going live:** "Creed Virgin" resembles a well-known brand name (trademark risk); Creed Virgin, Pramodvan and Kumkum have no scent family or notes because none was given; descriptions are neutral and contain no claims.
+- **Mobile**: sticky Add to cart bar on product pages, swipe rails on the home page, scrollable filter chips, 44 px tap targets, full-screen cart, foldable order summary with the total on the Place order button, round WhatsApp button, faster first paint (no hidden-until-JS content on phones).
+
+## What changed in the earlier version
 - Whole storefront rebuilt: home, shop (search, filter, sort), collections, product pages with sizes and reviews, cart drawer, wishlist, checkout, order confirmation, account, FAQ, story and policy pages.
 - Content and policy numbers (free shipping above ₹999, ₹70 fee, delivery days) live in one file: `lib/site.js`.
 - **Security and bug fixes:** admin role is only granted after email verification (OTP); admin rights are re-checked in the database; rate limits on login, OTP, orders, reviews and forms; stock is reserved atomically (no overselling); a Razorpay verify/webhook race that could show a paid order as failed is fixed; cancelling an expired order no longer restocks twice; prices are always taken from the database, never from the browser; photo upload accepts only images under 5 MB; admin pages escape all data; CSV export is safe against spreadsheet formula injection.
@@ -180,3 +239,17 @@ For the invoice tax breakup set `GST_RATE` (default 18), `HSN` and `SELLER_STATE
 ## O. Updating the site later
 Edit files, commit and push to GitHub: Cloudflare redeploys automatically. After changing `public/style.css` or `public/app.js`, increase `VER` in `lib/layout.js` (and the `?v=` in `public/admin.html`) so browsers fetch the new files. Prices, shipping fee and delivery days: edit `lib/site.js`. Take a D1 backup now and then:  
 `npx wrangler d1 export itraveda-db --remote --output=backup.sql`
+
+## v19 additions (eCommerce upgrades)
+- Delivery date checker by pin code on product pages (uses processing/delivery days from `lib/site.js`, Sundays skipped).
+- "Only N left" low-stock note, Share button, Recently viewed row.
+- Back-in-stock email alerts: "Notify me" form on sold-out products; emails go out automatically when Admin restocks, or when stock returns from a cancelled or expired order. Table `stock_alerts` is created automatically (`migrate_v14.sql` is optional).
+- Google Merchant Center feed at `/feed.xml` (add it as a scheduled fetch in Merchant Center; only products with a photo are listed).
+- Product pages now include shipping details structured data; the site is marked up as `OnlineStore`.
+- PWA manifest (`/manifest.webmanifest`) so the site can be added to the phone home screen.
+- Admin dashboard shows Average order value and Repeat customers.
+
+## v20: product photos and Sankalp Gift Set
+- Photos for Makarand, Saurabhya, Suvaas and the gift set are in `public/products/`. Run `migrate_v15.sql` once (it sets the photos on both sizes and adds the gift set at ₹1,099, MRP ₹2,499; change the price any time in Admin). The photos then also appear in related products, cards, the feed and the sitemap.
+- Admin now accepts photo paths starting with `/products/` as well as `/img/`.
+- v21: new photos for Makarand and Chirantan (main photo + a second gallery photo each). Run `migrate_v16.sql` once after `migrate_v15.sql`.

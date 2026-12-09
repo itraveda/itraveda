@@ -1,0 +1,12 @@
+{
+  "name": "Itraveda | Attar & Perfume from Lucknow",
+  "short_name": "Itraveda",
+  "description": "Authentic Indian attar and perfumes from Lucknow.",
+  "start_url": "/",
+  "scope": "/",
+  "display": "standalone",
+  "background_color": "#fbf5e9",
+  "theme_color": "#4a1219",
+  "lang": "en-IN",
+  "icons": [{ "src": "/favicon.svg", "sizes": "any", "type": "image/svg+xml", "purpose": "any" }]
+}

@@ -2,6 +2,7 @@
 import { esc, inr } from '../../lib/util.js';
 import { orderNo } from '../../lib/site.js';
 import { page, notFound } from '../../lib/layout.js';
+import { carrierName, trackLink } from '../../lib/ship.js';
 
 const MSG = {
   placed: ['Thank you, your order is confirmed', 'We will pack it shortly and pay on delivery.'],
@@ -22,7 +23,7 @@ export async function onRequest(ctx) {
   return page(ctx, {
     title: `Order ${orderNo(o.id)} | Itraveda`, desc: 'Order confirmation', noindex: true,
     body: `<section class="wrap narrow pad center"${done ? ` data-order-done data-ref="${esc(o.ref)}" data-total="${o.total}" data-ids="${items.map(i => +i.id).join(',')}" data-n="${items.reduce((a, i) => a + i.q, 0)}" data-new="${fresh ? 1 : 0}"` : ''}><h1>${esc(h)}</h1><p>${esc(sub)}</p><p class="ordno">Order <b>${orderNo(o.id)}</b></p>
-<div class="box left"><table class="tbl">${items.map(i => `<tr><td>${esc(i.n)} × ${i.q}</td><td class="r">${inr(i.p * i.q)}</td></tr>`).join('')}${o.discount ? `<tr><td>Coupon ${esc(o.coupon)}</td><td class="r">−${inr(o.discount)}</td></tr>` : ''}${o.prepaid_off ? `<tr><td>Online payment discount</td><td class="r">−${inr(o.prepaid_off)}</td></tr>` : ''}<tr><td>Shipping</td><td class="r">${o.ship ? inr(o.ship) : 'Free'}</td></tr><tr class="tot"><td>Total (${o.method === 'cod' ? 'pay on delivery' : esc(o.method)})</td><td class="r">${inr(o.total)}</td></tr></table>${o.track ? `<p>Tracking number: <b>${esc(o.track)}</b></p>` : ''}</div>
+<div class="box left"><table class="tbl">${items.map(i => `<tr><td>${esc(i.n)} × ${i.q}</td><td class="r">${inr(i.p * i.q)}</td></tr>`).join('')}${o.discount ? `<tr><td>Coupon ${esc(o.coupon)}</td><td class="r">−${inr(o.discount)}</td></tr>` : ''}${o.wallet_used ? `<tr><td>Itraveda Wallet</td><td class=\"r\">−${inr(o.wallet_used)}</td></tr>` : ''}${o.prepaid_off ? `<tr><td>Online payment discount</td><td class="r">−${inr(o.prepaid_off)}</td></tr>` : ''}<tr><td>Shipping</td><td class="r">${o.ship ? inr(o.ship) : 'Free'}</td></tr><tr class="tot"><td>Total (${o.method === 'cod' ? 'pay on delivery' : esc(o.method)})</td><td class="r">${inr(o.total)}</td></tr></table></div>${o.track || o.carrier ? `<div class=\"box left track-box\" data-track=\"${esc(o.ref)}\"><h3>Delivery tracking</h3><p>${o.carrier ? `Courier: <b>${esc(carrierName(o.carrier))}</b><br>` : ''}${o.track ? `Tracking number: <b>${esc(o.track)}</b>` : ''}${o.ship_status ? `<br>Status: <b>${esc(o.ship_status)}</b>` : ''}</p>${trackLink(o) ? `<p><a class=\"btn sm\" href=\"${esc(trackLink(o))}\" target=\"_blank\" rel=\"noopener\">Track on courier site</a></p>` : ''}<div class=\"scans\" aria-live=\"polite\"></div></div>` : ''}
 <p><a class="btn ghost" href="/invoice/${esc(o.ref)}">View invoice</a> <a class="btn" href="/shop">Continue shopping</a></p></section>`
   });
 }

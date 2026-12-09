@@ -165,6 +165,10 @@ label.chk input{width:auto;margin:0}
 .toast.on{opacity:1;transform:translate(-50%,0)}
 .toast.bad{background:var(--err)}
 
+input.qe{width:78px;text-align:right;padding:5px 7px}
+.gal{display:flex;flex-wrap:wrap;gap:10px;margin:8px 0}.gt{position:relative;width:96px;border:1px solid var(--line,#e6dccb);border-radius:10px;overflow:hidden;background:#fff}.gt img{width:96px;height:96px;object-fit:cover;display:block}.gt em{position:absolute;top:4px;left:4px;background:#b8893b;color:#fff;font-size:10px;font-style:normal;padding:1px 6px;border-radius:99px}.gt div{display:flex}.gt button{flex:1;border:0;background:#f6efe2;padding:8px 0;cursor:pointer;font-size:13px;min-height:36px}.gt button:disabled{opacity:.35}
+.shp{display:grid;gap:8px}.shp label{margin:0}.srbox{border:1px dashed #b8893b;border-radius:10px;padding:10px 12px;margin-top:6px;display:grid;gap:6px}.srbox small{opacity:.75}.trkres{font-size:13px}
+#login form[hidden]{display:none}.center{text-align:center}
 @media(max-width:900px){
   .app{grid-template-columns:minmax(0,1fr)}
   .side,.nav{min-width:0}
@@ -190,7 +194,9 @@ label.chk input{width:auto;margin:0}
     <div class="logo">ITRAVEDA</div><div class="logo-s">Store admin</div>
     <form id="lf"><label>Admin email<input name="email" type="email" required autocomplete="username"></label>
     <label>Password<input name="password" type="password" required autocomplete="current-password"></label>
-    <button class="btn block">Sign in</button><p class="msg" id="lm" role="alert"></p></form>
+    <button class="btn block">Sign in</button><p class="msg" id="lm" role="alert"></p><p class="center"><button type="button" class="lnk" id="fgo">Forgot password?</button></p></form>
+    <form id="ff" hidden><label>Admin email<input name="email" type="email" required autocomplete="username"></label><div id="ff2" hidden><label>6-digit code from your email<input name="code" inputmode="numeric" maxlength="6" autocomplete="one-time-code"></label><label>New password<input name="password" type="password" autocomplete="new-password"><small class="hint">8+ characters with a letter and a number.</small></label></div>
+    <button class="btn block" id="ffb">Send reset code</button><p class="msg" id="fm" role="alert"></p><p class="center"><button type="button" class="lnk" id="fback">Back to sign in</button></p></form>
   </div>
 </div>
 
@@ -229,7 +235,7 @@ async function ts() {
   return new Promise(res => { const d = document.createElement('div'); d.style.cssText = 'position:fixed;left:50%;bottom:60px;transform:translateX(-50%);z-index:90'; document.body.append(d); turnstile.render(d, { sitekey: TS, callback: t => { res(t); d.remove(); } }); });
 }
 async function api(p, b) {
-  if (b && p === 'login') b.ts = await ts();
+  if (b && (p === 'login' || p === 'otp')) b.ts = await ts();
   const r = await fetch('/api/' + p, { method: b ? 'POST' : 'GET', headers: { 'content-type': 'application/json', authorization: 'Bearer ' + tok() }, body: b && JSON.stringify(b) });
   const j = await r.json().catch(() => ({ error: 'bad response' }));
   if (r.status === 401 && p !== 'login') { localStorage.removeItem('itr_t'); location.reload(); }
@@ -282,7 +288,7 @@ function render() {
 /* ---------- dashboard ---------- */
 function dash() {
   const s = S.stats, ship = toShip();
-  const cards = [['Revenue', inr(s.revenue), 'gold'], ['Orders', s.orders], ['Today', s.today], ['To ship', s.pending, s.pending ? 'warn' : ''], ['Customers', s.users], ['Live products', s.products], ['Subscribers', s.subscribers]];
+  const cards = [['Revenue', inr(s.revenue), 'gold'], ['Orders', s.orders], ['Today', s.today], ['To ship', s.pending, s.pending ? 'warn' : ''], ['Customers', s.users], ['Live products', s.products], ['Subscribers', s.subscribers], ['Avg order value', inr(s.aov || 0)], ['Repeat customers', s.repeat || 0]];
   const days = Array.from({ length: 7 }, (_, i) => { const d = new Date(Date.now() - (6 - i) * 864e5), k = d.toISOString().slice(0, 10), f = arr(s.days).find(z => z.d === k); return { wd: d.toLocaleDateString('en-IN', { weekday: 'short', timeZone: 'UTC' }), t: f ? f.t : 0, c: f ? f.c : 0 }; });
   const max = Math.max(1, ...days.map(d => d.t)), week = days.reduce((a, d) => a + d.t, 0);
   const low = S.products.filter(p => p.active && p.stock <= 5);
@@ -327,12 +333,13 @@ function orderCard(o) {
 <div><h4>Items</h4><table class="kv">${items.map(i => `<tr><td>${x(i.n)} × ${i.q}</td><td class="r">${inr(i.p * i.q)}</td></tr>`).join('')}
 <tr><td><small>Subtotal</small></td><td class="r"><small>${inr(sub)}</small></td></tr>
 ${o.discount ? `<tr><td><small>Coupon ${x(o.coupon)}</small></td><td class="r"><small>−${inr(o.discount)}</small></td></tr>` : ''}
+${o.wallet_used ? `<tr><td><small>Itraveda Wallet</small></td><td class="r"><small>−${inr(o.wallet_used)}</small></td></tr>` : ''}
 ${o.prepaid_off ? `<tr><td><small>Online payment discount</small></td><td class="r"><small>−${inr(o.prepaid_off)}</small></td></tr>` : ''}
 <tr><td><small>Shipping</small></td><td class="r"><small>${o.ship ? inr(o.ship) : 'Free'}</small></td></tr><tr class="t"><td>Total</td><td class="r">${inr(o.total)}</td></tr></table>
-<h4 style="margin-top:16px">Deliver to</h4><p><b>${x(o.name)}</b> · ${x(o.phone)}${o.email ? ' · ' + x(o.email) : ''}</p><p>${x(o.addr)}${o.state ? ', ' + x(o.state) : ''}</p>${s ? `<p><small>Ad source: ${x(s)}</small></p>` : ''}</div>
+<h4 style="margin-top:16px">Deliver to</h4><p><b>${x(o.name)}</b> · ${x(o.phone)}${o.email ? ' · ' + x(o.email) : ''}</p><p>${x(o.addr1 || o.addr)}${o.addr2 ? ', ' + x(o.addr2) : ''}${o.city ? '<br>' + x(o.city) + (o.pin ? ' - ' + x(o.pin) : '') : ''}${o.state ? ', ' + x(o.state) : ''}</p><p><button class="lnk" data-a="n:copy" data-v="${x([o.name, o.phone, o.addr1 || o.addr, o.addr2, o.city, o.pin, o.state].filter(Boolean).join(', '))}">Copy address</button></p>${s ? `<p><small>Ad source: ${x(s)}</small></p>` : ''}</div>
 <div><h4>Status</h4><select data-status="${o.id}">${STAT.map(z => `<option ${z === o.status ? 'selected' : ''}>${z}</option>`).join('')}</select>
-<h4 style="margin-top:16px">Tracking number</h4><div class="trk"><input id="trk${o.id}" value="${x(o.track || '')}" placeholder="Courier tracking no."><button class="btn sm" data-a="trk" data-id="${o.id}">Save</button></div>
-<div class="acts">${['placed', 'paid'].includes(o.status) ? `<button class="btn sm" data-a="shipit" data-id="${o.id}">Mark as shipped</button>` : ''}<a class="btn ghost sm" href="/invoice/${x(o.ref)}" target="_blank" rel="noopener">Invoice</a>${wa.length === 10 ? `<a class="btn ghost sm" href="https://wa.me/91${wa}" target="_blank" rel="noopener">WhatsApp</a>` : ''}<a class="btn ghost sm" href="/order/${x(o.ref)}" target="_blank" rel="noopener">Customer view</a></div>
+${shipPanel(o)}
+<div class="acts"><a class="btn ghost sm" href="/invoice/${x(o.ref)}" target="_blank" rel="noopener">Invoice</a><button class="btn ghost sm" data-a="n:invmail" data-id="${o.id}" data-to="${x(o.email || '')}">Email invoice</button>${wa.length === 10 ? `<a class="btn ghost sm" href="https://wa.me/91${wa}" target="_blank" rel="noopener">WhatsApp</a>` : ''}<a class="btn ghost sm" href="/order/${x(o.ref)}" target="_blank" rel="noopener">Customer view</a></div>
 <p class="hint" style="margin-top:10px">Marking an order shipped emails the customer (if email is set up).</p></div></div></article>`;
 }
 async function setStatus(id, status, track, msg) {
@@ -341,11 +348,11 @@ async function setStatus(id, status, track, msg) {
   await reloadOrders(); render();
 }
 function exportOrders() {
-  download('orders.csv', [['order', 'date_utc', 'name', 'phone', 'email', 'address', 'state', 'total', 'online_discount', 'method', 'status', 'tracking', 'utm_source', 'utm_medium', 'utm_campaign', 'utm_content', 'campaign_id', 'ad_id'], ...S.orders.map(o => { const u = U(o); return [ono(o.id), o.created, o.name, o.phone, o.email, o.addr, o.state, o.total, o.prepaid_off || 0, o.method, o.status, o.track, u.utm_source, u.utm_medium, u.utm_campaign, u.utm_content, u.campaign_id, u.ad_id]; })]);
+  download('orders.csv', [['order', 'date_utc', 'name', 'phone', 'email', 'address_line1', 'address_line2', 'city', 'pin', 'state', 'wallet_used', 'courier', 'total', 'online_discount', 'method', 'status', 'tracking', 'utm_source', 'utm_medium', 'utm_campaign', 'utm_content', 'campaign_id', 'ad_id'], ...S.orders.map(o => { const u = U(o); return [ono(o.id), o.created, o.name, o.phone, o.email, o.addr1 || o.addr, o.addr2, o.city, o.pin, o.state, o.wallet_used || 0, o.carrier, o.total, o.prepaid_off || 0, o.method, o.status, o.track, u.utm_source, u.utm_medium, u.utm_campaign, u.utm_content, u.campaign_id, u.ad_id]; })]);
 }
 
 /* ---------- products ---------- */
-const CATS = ['Sankalp Collection', 'Traditional Attar', 'Perfumes', 'Pooja & Gifts'], SCENTS = ['Floral', 'Earthy', 'Woody', 'Oud', 'Fresh'];
+const CATS = ['Sankalp Collection', 'Traditional Attar', 'Perfumes', 'Pooja & Home'], SCENTS = ['Floral', 'Earthy', 'Woody', 'Oud', 'Fresh'];
 const PS = { q: '' };
 function products() {
   return `<div class="bar"><input type="search" id="pq" class="grow" placeholder="Search products…" value="${x(PS.q)}"><button class="btn sm" data-a="pnew">+ New product</button></div><div id="pl"></div>`;
@@ -353,7 +360,7 @@ function products() {
 function drawProducts() {
   const q = PS.q.trim().toLowerCase();
   const list = S.products.filter(p => !q || [p.name, p.name_hi, p.slug, p.category, p.size].join(' ').toLowerCase().includes(q));
-  $('#pl').innerHTML = `<div class="tw"><table class="tbl"><tr><th>Product</th><th>Category</th><th class="r">Price</th><th class="r">Stock</th><th>Live</th><th></th></tr>${list.map(p => `<tr><td><div class="pn"><div class="thumb">${p.img ? `<img src="${x(p.img)}" alt="" loading="lazy">` : x((p.name || '?')[0])}</div><div><b>${x(p.name)}${p.size ? ' · ' + x(p.size) : ''}</b><small>${p.name_hi ? x(p.name_hi) + ' · ' : ''}${x(p.slug)}</small></div></div></td><td>${x(p.category)}${p.scent ? `<br><small>${x(p.scent)}</small>` : ''}</td><td class="r">${p.price ? inr(p.price) : '<span class="low">Set price</span>'}</td><td class="r ${p.stock <= 5 ? 'low' : ''}">${p.stock}</td><td><label class="sw"><input type="checkbox" data-a="live" data-id="${p.id}" ${p.active ? 'checked' : ''}><span></span></label></td><td class="r"><button class="lnk" data-a="pedit" data-id="${p.id}">Edit</button></td></tr>`).join('') || '<tr><td colspan="6" class="empty">No products found</td></tr>'}</table></div>`;
+  $('#pl').innerHTML = `<div class="tw"><table class="tbl"><tr><th>Product</th><th>Category</th><th class="r">MRP ₹</th><th class="r">Price ₹</th><th class="r">Stock</th><th>Live</th><th></th></tr>${list.map(p => `<tr><td><div class="pn"><div class="thumb">${p.img ? `<img src="${x(p.img)}" alt="" loading="lazy">` : x((p.name || '?')[0])}</div><div><b>${x(p.name)}${p.size ? ' · ' + x(p.size) : ''}</b><small>${p.name_hi ? x(p.name_hi) + ' · ' : ''}${x(p.slug)}</small></div></div></td><td>${x(p.category)}${p.scent ? `<br><small>${x(p.scent)}</small>` : ''}</td><td class="r"><input class="qe" type="number" min="0" inputmode="numeric" data-a="quick" data-f="mrp" data-id="${p.id}" value="${p.mrp || 0}" aria-label="MRP"></td><td class="r"><input class="qe" type="number" min="0" inputmode="numeric" data-a="quick" data-f="price" data-id="${p.id}" value="${p.price}" aria-label="Selling price"></td><td class="r ${p.stock <= 5 ? 'low' : ''}"><input class="qe" type="number" min="0" inputmode="numeric" data-a="quick" data-f="stock" data-id="${p.id}" value="${p.stock}" aria-label="Stock"></td><td><label class="sw"><input type="checkbox" data-a="live" data-id="${p.id}" ${p.active ? 'checked' : ''}><span></span></label></td><td class="r" style="white-space:nowrap"><button class="lnk" data-a="n:pmove" data-dir="up" data-id="${p.id}" title="Show earlier" aria-label="Move up">▲</button><button class="lnk" data-a="n:pmove" data-dir="down" data-id="${p.id}" title="Show later" aria-label="Move down">▼</button> <button class="lnk" data-a="pedit" data-id="${p.id}">Edit</button> <button class="lnk" data-a="n:pdup" data-id="${p.id}">Copy</button> <button class="lnk bad" data-a="n:pdel" data-id="${p.id}">Delete</button></td></tr>`).join('') || '<tr><td colspan="6" class="empty">No products found</td></tr>'}</table></div>`;
 }
 const slugify = s => String(s).toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-+|-+$/g, '');
 function productForm(p) {
@@ -364,38 +371,41 @@ function productForm(p) {
 <label>Slug (web address)<input name="slug" maxlength="80" placeholder="auto from name" value="${v('slug')}"></label><label>Tagline<input name="tagline" maxlength="160" value="${v('tagline')}"></label>
 <label>Category<select name="category">${cats.map(c => `<option ${c === p.category ? 'selected' : ''}>${x(c)}</option>`).join('')}</select></label>
 <label>Scent family<select name="scent"><option value="">None</option>${SCENTS.map(c => `<option ${c === p.scent ? 'selected' : ''}>${c}</option>`).join('')}</select></label>
-<label>Price ₹<input name="price" type="number" min="0" required value="${v('price')}"></label><label>Stock<input name="stock" type="number" min="0" required value="${p.id ? v('stock') : 50}"></label>
+<label>MRP ₹ <span class="hint">struck-through price, 0 = hide</span><input name="mrp" type="number" min="0" value="${p.id ? (p.mrp || 0) : 0}"></label><label>Selling price ₹<input name="price" type="number" min="0" required value="${v('price')}"></label><label>Stock<input name="stock" type="number" min="0" required value="${p.id !== undefined ? v('stock') : 50}"></label><label>Making cost ₹ <span class="hint">for the expense sheet</span><input name="cost" type="number" min="0" value="${p.cost || 0}"></label><label>Display order <span class="hint">lower shows first</span><input name="pos" type="number" value="${p.pos || 0}"></label>
 <label>Size group<input name="grp" maxlength="60" placeholder="same for all sizes, e.g. bela" value="${v('grp')}"></label><label>Size<input name="size" maxlength="30" placeholder="6 ml" value="${v('size')}"></label>
 <label class="full">Notes <span class="hint">comma separated, only from your batch sheet</span><input name="notes" maxlength="200" value="${v('notes')}"></label>
 <label class="full">When to wear <span class="hint">one line, an intention, no promised result</span><input name="intent" maxlength="160" value="${v('intent')}"></label>
-<label class="full">Photo<div class="up"><input name="img" maxlength="300" placeholder="Photo URL" value="${v('img')}"><input type="file" id="up" accept="image/jpeg,image/png,image/webp,image/gif" style="max-width:230px"></div></label>
+<div class="full"><b>Photos</b> <span class="hint">first photo is the main one on cards and the product page</span><div id="gal" class="gal"></div>
+<div class="up"><input id="gurl" placeholder="Or paste a photo link (https://…)"><button type="button" class="btn ghost sm" data-a="n:gadd">Add link</button></div>
+<div class="up" style="margin-top:8px;flex-wrap:wrap"><input type="file" id="up" accept="image/jpeg,image/png,image/webp,image/gif" multiple style="max-width:240px"><select id="gq" aria-label="Quality"><option value="0.92">Quality: High</option><option value="0.78" selected>Quality: Medium</option><option value="0.55">Quality: Low (smallest)</option></select><select id="gs" aria-label="Size"><option value="1600">Size: Large</option><option value="1000" selected>Size: Standard</option><option value="640">Size: Small</option></select></div><p class="hint" id="gnote">Photos are resized and compressed here before upload.</p></div>
 <label class="full">Description <span class="hint">do not claim cures or income</span><textarea name="desc" rows="4" maxlength="2000">${v('desc')}</textarea></label>
 <label class="chk full"><input type="checkbox" name="active" ${p.id ? (p.active ? 'checked' : '') : 'checked'}> Live on the website</label>
 <footer><button type="button" class="btn ghost" data-a="mclose">Cancel</button><button class="btn">Save product</button></footer></form>`;
   openModal();
-  $('#up').onchange = async () => { const f = $('#up').files[0]; if (!f) return; const r = await fetch('/api/admin/upload', { method: 'POST', headers: { authorization: 'Bearer ' + tok(), 'content-type': f.type }, body: f }).then(r => r.json()).catch(() => ({ error: 'Upload failed' })); r.url ? ($('#pf').img.value = r.url, toast('Photo uploaded')) : toast(r.error, 1); };
+  GAL = jparse(p.images, []).filter(Boolean); if (!GAL.length && p.img) GAL = [p.img]; GREM = []; drawGal();
   $('#pf').onsubmit = async e => {
-    e.preventDefault(); const b = Object.fromEntries(new FormData(e.target)); b.active = e.target.active.checked ? 1 : 0;
+    e.preventDefault(); const b = Object.fromEntries(new FormData(e.target)); b.active = e.target.active.checked ? 1 : 0; b.images = GAL;
     if (!b.id) delete b.id; if (!b.slug) b.slug = slugify(b.name);
     const r = await post('admin/product', b, 'Product saved'); if (r.error) return;
-    closeModal(); S.products = arr(await api('admin/products')); const st = await api('admin/stats'); if (!st.error) S.stats = st; render();
+    GREM.forEach(u => api('admin/img-delete', { url: u })); closeModal(); S.products = arr(await api('admin/products')); const st = await api('admin/stats'); if (!st.error) S.stats = st; render();
   };
 }
 
 /* ---------- coupons ---------- */
 function coupons() {
-  return `<div class="bar"><span class="grow muted">Percentage-off codes customers type at checkout.</span><button class="btn sm" data-a="cnew">+ New coupon</button></div>
-<div class="tw"><table class="tbl"><tr><th>Code</th><th>Discount</th><th>Min order</th><th>Expiry</th><th>Used</th><th>On</th><th></th></tr>${S.coupons.map(c => `<tr><td><b>${x(c.code)}</b></td><td>${c.pct}%</td><td>${c.min ? inr(c.min) : '–'}</td><td>${x(c.expires || 'No expiry')}</td><td>${c.used || 0} / ${c.maxuse || '∞'}</td><td><label class="sw"><input type="checkbox" data-a="ctog" data-code="${x(c.code)}" ${c.active ? 'checked' : ''}><span></span></label></td><td class="r"><button class="lnk" data-a="cedit" data-code="${x(c.code)}">Edit</button></td></tr>`).join('') || '<tr><td colspan="7" class="empty">No coupons yet</td></tr>'}</table></div>`;
+  return `<div class="bar"><span class="grow muted">Codes customers type at checkout: a fixed rupee amount or a percentage.</span><button class="btn sm" data-a="cnew">+ New coupon</button></div>
+<div class="tw"><table class="tbl"><tr><th>Code</th><th>Discount</th><th>Rules</th><th>Min order</th><th>Expiry</th><th>Used</th><th>On</th><th></th></tr>${S.coupons.map(c => `<tr><td><b>${x(c.code)}</b>${c.private ? ' <span class="pill st-cancelled">secret</span>' : ''}</td><td>${c.flat ? inr(c.flat) + ' off' : c.pct + '%'}${c.maxoff ? `<small>max ${inr(c.maxoff)}</small>` : ''}</td><td><small style="margin:0">${[c.newonly && 'new customers', c.peruser && 'once per customer', c.private && 'chosen accounts only'].filter(Boolean).join(' · ') || 'anyone'}</small></td><td>${c.min ? inr(c.min) : '–'}</td><td>${x(c.expires || 'No expiry')}</td><td>${c.used || 0} / ${c.maxuse || '∞'}</td><td><label class="sw"><input type="checkbox" data-a="ctog" data-code="${x(c.code)}" ${c.active ? 'checked' : ''}><span></span></label></td><td class="r">${c.private ? `<button class="lnk" data-a="n:cgrants" data-code="${x(c.code)}">Accounts</button> ` : ''}<button class="lnk" data-a="cedit" data-code="${x(c.code)}">Edit</button> <button class="lnk bad" data-a="n:cdel" data-code="${x(c.code)}">Delete</button></td></tr>`).join('') || '<tr><td colspan="8" class="empty">No coupons yet</td></tr>'}</table></div>`;
 }
 function couponForm(c) {
   c = c || {}; const v = k => x(c[k] || '');
   $('#mt').textContent = c.code ? 'Edit coupon' : 'New coupon'; $('#mb').innerHTML = `<form class="mf" id="cf">
-<label>Code<input name="code" required maxlength="30" placeholder="SANKALP10" value="${v('code')}" ${c.code ? 'readonly' : ''}></label><label>% off (1–90)<input name="pct" type="number" min="1" max="90" required value="${v('pct')}"></label>
+<label>Code<input name="code" required maxlength="30" placeholder="SANKALP10" value="${v('code')}" ${c.code ? 'readonly' : ''}></label><label>Rupees off ₹ <span class="hint">fill this OR the % box</span><input name="flat" type="number" min="0" max="5000" value="${c.flat || ''}"></label><label>% off (1–100)<input name="pct" type="number" min="0" max="100" value="${c.flat ? '' : v('pct')}"></label><label>Most ₹ off per order <span class="hint">0 = no limit (the site-wide cap still applies)</span><input name="maxoff" type="number" min="0" value="${c.maxoff || 0}"></label>
 <label>Minimum order ₹<input name="min" type="number" min="0" value="${v('min')}"></label><label>Last date<input name="expires" placeholder="YYYY-MM-DD, blank = none" value="${v('expires')}"></label>
 <label>Max uses<input name="maxuse" type="number" min="0" placeholder="blank = unlimited" value="${v('maxuse')}"></label><label class="chk" style="align-self:end"><input type="checkbox" name="active" ${c.code ? (c.active ? 'checked' : '') : 'checked'}> Active</label>
+<label class="chk full"><input type="checkbox" name="newonly" ${c.newonly ? 'checked' : ''}> New customers only (signed in, no earlier order)</label><label class="chk full"><input type="checkbox" name="peruser" ${c.peruser ? 'checked' : ''}> One use per customer</label><label class="chk full"><input type="checkbox" name="private" ${c.private ? 'checked' : ''}> Secret: only accounts you allow (save, then press Accounts)</label>
 <footer><button type="button" class="btn ghost" data-a="mclose">Cancel</button><button class="btn">Save coupon</button></footer></form>`;
   openModal();
-  $('#cf').onsubmit = async e => { e.preventDefault(); const b = Object.fromEntries(new FormData(e.target)); b.active = e.target.active.checked ? 1 : 0; const r = await post('admin/coupon', b, 'Coupon saved'); if (r.error) return; closeModal(); S.coupons = arr(await api('admin/coupons')); render(); };
+  $('#cf').onsubmit = async e => { e.preventDefault(); const b = Object.fromEntries(new FormData(e.target)); b.active = e.target.active.checked ? 1 : 0; for (const k of ['newonly', 'peruser', 'private']) b[k] = e.target[k].checked ? 1 : 0; const r = await post('admin/coupon', b, 'Coupon saved'); if (r.error) return; closeModal(); S.coupons = arr(await api('admin/coupons')); render(); };
 }
 
 /* ---------- reviews / messages / subscribers ---------- */
@@ -430,6 +440,169 @@ const AFTER = {
   products: () => { drawProducts(); $('#pq').oninput = e => { PS.q = e.target.value; drawProducts(); }; }
 };
 
+/* ================= v11 additions: shipping, wallet, settings, expenses, account, photos ================= */
+const CARR = { shiprocket: 'Shiprocket', indiapost: 'India Post', delhivery: 'Delhivery', dtdc: 'DTDC', bluedart: 'Blue Dart', other: 'Other courier' };
+const carrOn = () => { const l = String(S.set?.carriers || Object.keys(CARR).join(',')).split(','); return Object.keys(CARR).filter(k => l.includes(k)); };
+function shipPanel(o) {
+  const [ck, cn] = String(o.carrier || '').split(':'), ks = carrOn(); if (ck && !ks.includes(ck) && CARR[ck]) ks.push(ck);
+  const sr = String(o.carrier || '').startsWith('shiprocket') || !o.carrier;
+  return `<h4 style="margin-top:16px">Shipping &amp; tracking</h4><div class="shp">
+<label>Courier<select id="sc${o.id}">${!ck ? '<option value="">Choose courier</option>' : ''}${ks.map(k => `<option value="${k}" ${k === ck ? 'selected' : ''}>${CARR[k]}</option>`).join('')}</select></label>
+<label>Courier name <small>(only if Other)</small><input id="sn${o.id}" maxlength="40" value="${ck === 'other' ? x(cn || '') : ''}"></label>
+<label>Tracking / AWB number<input id="trk${o.id}" maxlength="60" value="${x(o.track || '')}"></label>
+<label>Tracking link <small>(optional, else the courier's page is used)</small><input id="tu${o.id}" maxlength="300" placeholder="https://…" value="${x(o.track_url || '')}"></label>
+<label>Status note shown to customer<input id="ss${o.id}" maxlength="80" placeholder="e.g. Picked up" value="${x(o.ship_status || '')}"></label>
+<div class="acts"><button class="btn sm" data-a="n:ship" data-id="${o.id}">Save</button>${['placed', 'paid'].includes(o.status) ? `<button class="btn sm" data-a="n:ship" data-mark="1" data-id="${o.id}">Save &amp; mark shipped</button>` : ''}${o.track ? `<button class="btn ghost sm" data-a="n:trackr" data-id="${o.id}">Refresh status</button>` : ''}</div>
+${sr ? `<div class="srbox"><b>Shiprocket</b><small>Name, phone, email, address, pin code, items, weight and payment (COD / prepaid) are filled from this order automatically.</small><div class="acts"><button class="btn sm" data-a="n:sr" data-act="create" data-id="${o.id}">${o.sr_shipment_id ? 'Assign courier / AWB' : 'Send to Shiprocket'}</button>${o.sr_shipment_id ? `<button class="btn ghost sm" data-a="n:sr" data-act="pickup" data-id="${o.id}">Request pickup</button><button class="btn ghost sm" data-a="n:sr" data-act="label" data-id="${o.id}">Get label</button>` : ''}${o.label_url ? `<a class="btn ghost sm" href="${x(o.label_url)}" target="_blank" rel="noopener">Open label</a>` : ''}</div>${o.sr_order_id ? `<small>Shiprocket order ${x(o.sr_order_id)}</small>` : ''}</div>` : ''}
+<div class="trkres" id="tr${o.id}"></div></div>`;
+}
+async function saveShip(id, mark) {
+  const r = await post('admin/order-ship', { id, mark: mark ? 1 : 0, carrier: $('#sc' + id).value, carrier_name: $('#sn' + id).value, track: $('#trk' + id).value, track_url: $('#tu' + id).value, ship_status: $('#ss' + id).value }, mark ? 'Saved and marked as shipped' : 'Shipping details saved');
+  if (!r.error) { await reloadOrders(); render(); }
+}
+
+/* ---------- photos: add, remove, reorder, resize and quality ---------- */
+let GAL = [], GREM = [];
+const drawGal = () => { const g = $('#gal'); if (!g) return; g.innerHTML = GAL.map((u, i) => `<div class="gt"><img src="${x(u)}" alt="" loading="lazy">${i === 0 ? '<em>Main</em>' : ''}<div><button type="button" data-a="n:gmv" data-i="${i}" data-d="-1" title="Move earlier" ${i ? '' : 'disabled'}>◀</button><button type="button" data-a="n:gmv" data-i="${i}" data-d="1" title="Move later" ${i < GAL.length - 1 ? '' : 'disabled'}>▶</button><button type="button" data-a="n:grm" data-i="${i}" title="Remove">✕</button></div></div>`).join('') || '<p class="hint">No photos yet.</p>'; };
+async function squeeze(file, max, q) { // resize + compress in the browser before upload
+  if (file.type === 'image/gif') return file;
+  const bmp = await createImageBitmap(file).catch(() => null); if (!bmp) return file;
+  const k = Math.min(1, max / Math.max(bmp.width, bmp.height)), c = document.createElement('canvas'); c.width = Math.round(bmp.width * k); c.height = Math.round(bmp.height * k);
+  c.getContext('2d').drawImage(bmp, 0, 0, c.width, c.height);
+  const b = await new Promise(r => c.toBlob(r, 'image/webp', q)) ; return b && b.type === 'image/webp' ? b : await new Promise(r => c.toBlob(r, 'image/jpeg', q));
+}
+async function uploadPhotos(files) {
+  const q = +$('#gq').value, max = +$('#gs').value, note = $('#gnote'); let msg = [];
+  for (const f of files) {
+    note.textContent = 'Uploading ' + f.name + '…'; const b = await squeeze(f, max, q);
+    const r = await fetch('/api/admin/upload', { method: 'POST', headers: { authorization: 'Bearer ' + tok(), 'content-type': b.type }, body: b }).then(r => r.json()).catch(() => ({ error: 'Upload failed' }));
+    if (r.url) { GAL.push(r.url); msg.push(`${Math.round(f.size / 1024)} KB → ${Math.round(b.size / 1024)} KB`); } else toast(r.error, 1);
+  }
+  note.textContent = msg.length ? 'Uploaded: ' + msg.join(', ') : ''; drawGal();
+}
+
+/* ---------- wallet & referrals ---------- */
+const WS = { q: '' };
+function wallet() { return `<div class="bar"><input id="wq" type="search" class="grow" placeholder="Search name, email or referral code…" value="${x(WS.q)}"><span id="wtot" class="muted"></span></div><div class="tw" id="wt"><p class="empty">Loading…</p></div><p class="hint">Rules (signup bonus, referral reward, 50% limit, ₹500 cap, expiry) are in Settings.</p>`; }
+function drawWallet() {
+  const q = WS.q.trim().toLowerCase(), list = arr(S.users).filter(u => !q || [u.name, u.email, u.ref_code].join(' ').toLowerCase().includes(q));
+  $('#wtot').textContent = 'Unspent wallet money, all customers: ' + inr(arr(S.users).reduce((a, u) => a + u.bal, 0));
+  $('#wt').innerHTML = `<table class="tbl"><tr><th>Customer</th><th class="r">Wallet</th><th>Referral code</th><th class="r">Orders</th><th></th></tr>${list.slice(0, 300).map(u => `<tr><td><b>${x(u.name)}</b>${u.wallet_off ? ' <span class="pill st-cancelled">paused</span>' : ''}<small>${x(u.email)}</small></td><td class="r"><b>${inr(u.bal)}</b></td><td>${x(u.ref_code || '–')}</td><td class="r">${u.orders}</td><td class="r"><button class="lnk" data-a="n:wopen" data-id="${u.id}">Manage</button></td></tr>`).join('') || '<tr><td colspan="5" class="empty">No customers</td></tr>'}</table>`;
+}
+async function walletModal(id) {
+  const r = await api('admin/wallet?id=' + id); if (r.error) return toast(r.error, 1);
+  const u = r.user, live = l => l.left > 0 && (!l.exp || l.exp > r.now);
+  $('#mt').textContent = u.name + ' · Itraveda Wallet';
+  $('#mb').innerHTML = `<div style="padding:20px"><p style="margin:0 0 4px">${x(u.email)}</p><div class="stats" style="grid-template-columns:repeat(2,1fr)"><div class="stat gold"><b>${inr(r.balance)}</b><span>Spendable balance</span></div><div class="stat"><b>${x(u.ref_code || '–')}</b><span>Referral code</span></div></div>
+<h3 style="font-size:20px;margin:14px 0 6px">Add or remove money</h3><form class="mf" id="wadj" style="padding:0"><label>Amount ₹ <span class="hint">minus (−) removes</span><input name="amount" type="number" step="1" required placeholder="100 or -50"></label><label>Expires after (months) <span class="hint">0 = never</span><input name="months" type="number" min="0" max="60" value="3"></label><label class="full">Note (customer sees it in history)<input name="note" maxlength="120" placeholder="e.g. Goodwill credit"></label><footer><button class="btn">Apply</button></footer></form>
+<div class="acts" style="margin:10px 0"><button class="btn ghost sm" data-a="n:wfreeze" data-id="${u.id}" data-off="${u.wallet_off ? 0 : 1}">${u.wallet_off ? 'Resume wallet' : 'Pause wallet'}</button><button class="btn ghost sm" data-a="n:rcode" data-id="${u.id}">New random referral code</button><button class="btn ghost sm" data-a="n:rset" data-id="${u.id}">Set custom code</button></div>
+${r.referredBy ? `<p class="hint">Joined with ${x(r.referredBy.name)}'s code (${x(r.referredBy.email)}).</p>` : ''}${r.referrals.length ? `<p class="hint">Friends who joined with this code: ${r.referrals.map(f => x(f.name)).join(', ')}</p>` : ''}
+<h3 style="font-size:20px;margin:14px 0 6px">Credits</h3><div class="tw"><table class="tbl"><tr><th>Given</th><th>Left</th><th>Type</th><th>Expires (YYYY-MM-DD)</th><th></th></tr>${r.lots.map(l => `<tr><td>${inr(l.amount)}<small>${when(l.created)}</small></td><td>${live(l) ? '<b>' + inr(l.left) + '</b>' : '<s>' + inr(l.left) + '</s>'}${l.exp && l.exp <= r.now && l.left ? '<small>expired</small>' : ''}</td><td>${x(l.kind)}<small>${x(l.note)}</small></td><td><input class="qe" style="width:128px" data-a="n:lotexp" data-id="${l.id}" data-uid="${u.id}" value="${x((l.exp || '').slice(0, 10))}" placeholder="never"></td><td class="r">${l.left > 0 ? `<button class="lnk bad" data-a="n:lotx" data-id="${l.id}" data-uid="${u.id}">Remove left</button>` : ''}</td></tr>`).join('') || '<tr><td colspan="5" class="empty">No credits yet</td></tr>'}</table></div>
+<h3 style="font-size:20px;margin:14px 0 6px">History</h3><div class="tw"><table class="tbl">${r.tx.map(t => `<tr><td>${when(t.created)}</td><td>${x(t.note || t.kind)}${t.order_id ? ' <small>' + ono(t.order_id) + '</small>' : ''}</td><td class="r"><b style="color:${t.delta > 0 ? 'var(--ok,#1a7f37)' : 'inherit'}">${t.delta > 0 ? '+' : '−'}${inr(Math.abs(t.delta))}</b></td></tr>`).join('') || '<tr><td class="empty">Nothing yet</td></tr>'}</table></div></div>`;
+  openModal();
+  $('#wadj').onsubmit = async e => { e.preventDefault(); const b = Object.fromEntries(new FormData(e.target)); b.id = id; const q = await post('admin/wallet-adjust', b, 'Wallet updated'); if (!q.error) { await loadUsers(); walletModal(id); drawWallet(); } };
+}
+async function loadUsers() { S.users = arr(await api('admin/users')); }
+
+/* ---------- expenses (shareable with partners) ---------- */
+function expenses() { return '<div id="ex"><p class="empty">Loading…</p></div>'; }
+const todayStr = () => new Date().toISOString().slice(0, 10);
+async function drawExpenses() {
+  const r = S.exp = await api('admin/expenses'); if (r.error) { $('#ex').innerHTML = '<p class="empty">' + x(r.error) + '</p>'; return; }
+  const link = r.token ? `${r.origin}/share/expenses/${r.token}` : '';
+  const cards = [['Sales (after discounts)', inr(r.revenue), 'gold'], ['Product making cost', inr(r.cogs)], ['Expenses entered', inr(r.manual)], ['Profit', inr(r.profit), r.profit < 0 ? 'warn' : ''], ['Coupon discounts given', inr(r.coupon)], ['Wallet money used', inr(r.wallet)], ['Wallet money unspent', inr(r.walletOutstanding)]];
+  $('#ex').innerHTML = `<div class="stats">${cards.map(([k, v, c]) => `<div class="stat ${c || ''}"><b>${v}</b><span>${k}</span></div>`).join('')}</div>
+${r.noCost ? `<p class="hint">${r.noCost} items sold have no <b>making cost</b> yet. Add it in each product (Products → Edit) so profit is correct.</p>` : ''}
+<div class="card sec"><h2>Share with partners</h2><p class="hint">Partners open a read-only page (no login). To keep it in your Gmail / Google Sheets: open a new Google Sheet and paste the formula below in cell A1. It refreshes by itself, and you can share that sheet with partners from Google as usual.</p>
+${link ? `<div class="up"><input readonly id="shl" value="${x(link)}"><button class="btn sm" data-a="n:copy" data-v="${x(link)}">Copy link</button></div><div class="up" style="margin-top:8px"><input readonly value="${x(`=IMPORTDATA("${link}?csv=1")`)}"><button class="btn sm" data-a="n:copy" data-v="${x(`=IMPORTDATA("${link}?csv=1")`)}">Copy Sheets formula</button></div><div class="acts"><button class="btn ghost sm" data-a="n:exshare" data-do="create">Make a new link (old one stops)</button><button class="btn ghost sm" data-a="n:exshare" data-do="off">Turn sharing off</button></div>` : '<button class="btn sm" data-a="n:exshare" data-do="create">Create partner link</button>'}</div>
+<div class="card sec"><h2>${S.exedit ? 'Edit expense' : 'Add expense'}</h2><form class="mf" id="exf" style="padding:0"><input type="hidden" name="id" value="${S.exedit ? S.exedit.id : ''}">
+<label>Date<input name="day" type="date" value="${x(S.exedit ? S.exedit.day : todayStr())}" required></label><label>Type<input name="category" list="excats" required maxlength="40" value="${x(S.exedit ? S.exedit.category : '')}" placeholder="Choose or type"></label><datalist id="excats">${r.cats.map(c => `<option>${x(c)}</option>`).join('')}</datalist>
+<label>Amount ₹<input name="amount" type="number" min="1" required value="${S.exedit ? S.exedit.amount : ''}"></label><label>Product <span class="hint">optional</span><select name="product_id"><option value="0">–</option>${S.products.map(p => `<option value="${p.id}" ${S.exedit && S.exedit.product_id === p.id ? 'selected' : ''}>${x(p.name)} ${x(p.size)}</option>`).join('')}</select></label>
+<label class="full">Note<input name="note" maxlength="200" value="${x(S.exedit ? S.exedit.note : '')}" placeholder="e.g. 200 boxes from supplier, Instagram ads"></label><footer>${S.exedit ? '<button type="button" class="btn ghost" data-a="n:exnew">Cancel</button>' : ''}<button class="btn">${S.exedit ? 'Save' : 'Add'}</button></footer></form></div>
+<div class="bar"><b class="grow">${r.rows.length} entries</b><button class="btn ghost sm" data-a="n:excsv">Download CSV</button></div>
+<div class="tw"><table class="tbl"><tr><th>Date</th><th>Type</th><th>Note</th><th class="r">Amount</th><th></th></tr>${r.rows.map(e => `<tr><td>${x(e.day)}</td><td>${x(e.category)}${e.pname ? `<small>${x(e.pname)} ${x(e.psize)}</small>` : ''}</td><td>${x(e.note)}</td><td class="r">${inr(e.amount)}</td><td class="r"><button class="lnk" data-a="n:exedit" data-id="${e.id}">Edit</button> <button class="lnk bad" data-a="n:exdel" data-id="${e.id}">Delete</button></td></tr>`).join('') || '<tr><td colspan="5" class="empty">No expenses yet</td></tr>'}</table></div>
+<div class="card sec"><h3 style="font-size:20px">By type</h3><table class="mini">${Object.entries(r.byCat).map(([k, v]) => `<tr><td>${x(k)}</td><td class="r">${inr(v)}</td></tr>`).join('') || '<tr><td>–</td><td></td></tr>'}</table></div>`;
+  $('#exf').onsubmit = async e => { e.preventDefault(); const b = Object.fromEntries(new FormData(e.target)); if (!b.id) delete b.id; const q = await post('admin/expense', b, 'Saved'); if (!q.error) { S.exedit = null; drawExpenses(); } };
+}
+
+/* ---------- settings ---------- */
+function settings() { return '<div id="st"><p class="empty">Loading…</p></div>'; }
+const SOC = [['instagram', 'Instagram'], ['facebook', 'Facebook'], ['youtube', 'YouTube'], ['x', 'X (Twitter)'], ['telegram', 'Telegram'], ['pinterest', 'Pinterest'], ['linkedin', 'LinkedIn'], ['whatsapp', 'WhatsApp channel']];
+async function drawSettings() {
+  const r = await api('admin/settings'); if (r.error) { $('#st').innerHTML = '<p class="empty">' + x(r.error) + '</p>'; return; }
+  const s = S.set = r.s, on = k => s[k] === '1' ? 'checked' : '', n = (k, l, h) => `<label>${l}${h ? ` <span class="hint">${h}</span>` : ''}<input name="${k}" type="number" min="0" step="any" value="${x(s[k])}"></label>`;
+  $('#st').innerHTML = `<form id="sf"><div class="card sec"><h2>Itraveda Wallet &amp; referral</h2><div class="mf" style="padding:0">
+<label class="chk"><input type="checkbox" name="wallet_on" ${on('wallet_on')}> Wallet on (signup bonus, spending)</label><label class="chk"><input type="checkbox" name="ref_on" ${on('ref_on')}> Referral codes on</label>
+${n('signup_bonus', 'Signup bonus ₹', 'every new account')}${n('bonus_months', 'Signup bonus valid for (months)', '0 = never expires')}${n('ref_bonus', 'Referral reward ₹', 'paid to BOTH people; the new friend gets this instead of the signup bonus')}${n('ref_months', 'Referral money valid for (months)')}${n('ref_cap', 'Most referral rewards one person can earn')}
+<label>When is the referrer paid?<select name="ref_when"><option value="signup" ${s.ref_when === 'signup' ? 'selected' : ''}>When the friend signs up</option><option value="first_order" ${s.ref_when === 'first_order' ? 'selected' : ''}>After the friend's first order (safer)</option></select></label>
+${n('wallet_pct', 'Wallet can pay at most (% of order)')}${n('max_off', 'Coupon + wallet together, most ₹ off per order')}${n('bonus_ip_limit', 'Bonuses per internet connection per day', 'stops fake accounts')}</div></div>
+<div class="card sec"><h2>Social media</h2><p class="hint">Shown in the website footer. Full links starting with https://. Leave empty to hide.</p><div class="mf" style="padding:0">${SOC.map(([k, l]) => `<label>${l}<input name="social_${k}" maxlength="200" placeholder="https://" value="${x(s['social_' + k])}"></label>`).join('')}</div></div>
+<div class="card sec"><h2>Shipping</h2><p class="hint">Shiprocket: ${r.sr ? '<b>connected</b>' : 'not connected (add SR_EMAIL and SR_PASSWORD, an API user, in Cloudflare Pages → Settings → Variables)'}. ${r.srWebhook ? 'Webhook token is set.' : 'For automatic status updates add SR_WEBHOOK_TOKEN and give Shiprocket the webhook URL.'}<br>Webhook URL: <code>${x(r.origin)}/api/sr-webhook</code> (header <code>x-api-key</code>)</p>
+<div class="mf" style="padding:0"><label>Shiprocket pickup location name<div class="up"><input name="sr_pickup" maxlength="80" value="${x(s.sr_pickup)}" list="srp"><datalist id="srp"></datalist><button type="button" class="btn ghost sm" data-a="n:srp">Load mine</button></div></label>
+${n('pkg_kg', 'Parcel weight per item (kg)')}${n('pkg_l', 'Parcel length (cm)')}${n('pkg_b', 'Parcel breadth (cm)')}${n('pkg_h', 'Parcel height (cm)')}
+<div class="full"><b>Couriers shown in orders</b><div class="acts">${Object.entries(CARR).map(([k, l]) => `<label class="chk"><input type="checkbox" class="cc" value="${k}" ${String(s.carriers).split(',').includes(k) ? 'checked' : ''}> ${l}</label>`).join('')}</div></div></div></div>
+<div class="acts"><button class="btn">Save settings</button></div></form>`;
+  $('#sf').onsubmit = async e => {
+    e.preventDefault(); const f = e.target, b = {};
+    for (const el of f.elements) { if (!el.name) continue; b[el.name] = el.type === 'checkbox' ? (el.checked ? 1 : 0) : el.value; }
+    b.carriers = $$('.cc', f).filter(c => c.checked).map(c => c.value).join(',');
+    const q = await post('admin/settings', b, 'Settings saved'); if (!q.error) drawSettings();
+  };
+}
+
+/* ---------- my account: change password ---------- */
+function account() { return `<div class="card sec" style="max-width:480px"><h2>Change admin password</h2><form id="pwf"><label>Current password<input name="current" type="password" autocomplete="current-password" required></label><label>New password<input name="password" type="password" autocomplete="new-password" required><small class="hint">8+ characters with a letter and a number.</small></label><button class="btn">Update password</button><p class="msg" id="pwm" role="alert"></p></form><p class="hint">Forgot it? Sign out and use “Forgot password?” on the sign-in page (needs email set up).</p></div>`; }
+
+/* ---------- coupons: who can use the secret one ---------- */
+async function grantsModal(code) {
+  const g = arr(await api('admin/coupon-grants?code=' + encodeURIComponent(code)));
+  $('#mt').textContent = code + ' · allowed accounts';
+  $('#mb').innerHTML = `<div style="padding:20px"><p class="hint">Only the accounts below can use <b>${x(code)}</b>. Everyone else gets “not valid”, so the code stays secret. The customer must already have an account.</p><form class="up" id="gf"><input name="email" type="email" required placeholder="customer@email.com"><button class="btn sm">Allow</button></form><table class="tbl" style="margin-top:12px">${g.map(u => `<tr><td><b>${x(u.name)}</b><small>${x(u.email)}</small></td><td class="r"><button class="lnk bad" data-a="n:grev" data-code="${x(code)}" data-email="${x(u.email)}">Remove</button></td></tr>`).join('') || '<tr><td class="empty">No accounts yet</td></tr>'}</table></div>`;
+  openModal(); $('#gf').onsubmit = async e => { e.preventDefault(); const r = await post('admin/coupon-grant', { code, email: e.target.email.value }, 'Allowed'); if (!r.error) grantsModal(code); };
+}
+
+Object.assign(V, { wallet, expenses, settings, account });
+Object.assign(TITLES, { wallet: 'Wallet & referrals', expenses: 'Expenses', settings: 'Settings', account: 'My account' });
+NAV.splice(5, 0, ['wallet', 'Wallet', ic('<rect x="3" y="6" width="18" height="13" rx="2"/><path d="M16 12.5h2M3 10h18"/>')]);
+NAV.push(['expenses', 'Expenses', ic('<path d="M4 20V10M10 20V4M16 20v-8M22 20H2"/>')], ['settings', 'Settings', ic('<circle cx="12" cy="12" r="3"/><path d="M19 12a7 7 0 0 0-.1-1.2l2-1.5-2-3.4-2.3.9a7 7 0 0 0-2-1.2L14 3h-4l-.6 2.6a7 7 0 0 0-2 1.2l-2.3-.9-2 3.4 2 1.5a7 7 0 0 0 0 2.4l-2 1.5 2 3.4 2.3-.9c.6.5 1.3.9 2 1.2L10 21h4l.6-2.6c.7-.3 1.4-.7 2-1.2l2.3.9 2-3.4-2-1.5c.1-.4.1-.8.1-1.2Z"/>')], ['account', 'My account', ic('<circle cx="12" cy="8" r="4"/><path d="M4 21c1-5 4-7 8-7s7 2 8 7"/>')]);
+Object.assign(AFTER, {
+  wallet: async () => { if (!S.users) await loadUsers(); drawWallet(); $('#wq').oninput = e => { WS.q = e.target.value; drawWallet(); }; },
+  expenses: () => drawExpenses(), settings: () => drawSettings(),
+  account: () => { $('#pwf').onsubmit = async e => { e.preventDefault(); const r = await api('password', Object.fromEntries(new FormData(e.target))); $('#pwm').className = 'msg ' + (r.error ? 'err' : 'ok'); $('#pwm').textContent = r.error || 'Password updated. Other devices were signed out.'; if (r.token) { localStorage.setItem('itr_t', r.token); e.target.reset(); } }; }
+});
+document.addEventListener('click', async e => {
+  const a = e.target.closest('[data-a^="n:"]'); if (!a) return; const act = a.dataset.a.slice(2), id = +a.dataset.id;
+  if (act === 'ship') saveShip(id, a.dataset.mark);
+  else if (act === 'sr') { a.disabled = true; const r = await post('admin/order-sr', { id, action: a.dataset.act }, 'Done'); a.disabled = false; if (!r.error) { if (r.url) window.open(r.url, '_blank', 'noopener'); await reloadOrders(); render(); } }
+  else if (act === 'trackr') { const r = await api('admin/order-track?id=' + id); const el = $('#tr' + id); if (r.error) return toast(r.error, 1); el.innerHTML = r.live ? `<p><b>${x(r.live.status || '')}</b></p>${arr(r.live.activities).map(z => `<small>${x(z.date || '')} · ${x(z.activity || '')} ${x(z.location || '')}</small>`).join('<br>')}` : '<small>No live scans yet. Use the courier link.</small>'; await reloadOrders(); }
+  else if (act === 'invmail') { let to = a.dataset.to; if (!to) { to = prompt('Customer email to send the invoice to:', ''); if (!to) return; } else if (!confirm('Email the invoice to ' + to + '?')) return; await post('admin/order-invoice-mail', { id, to }, 'Invoice emailed'); }
+  else if (act === 'gmv') { const i = +a.dataset.i, j = i + +a.dataset.d; if (GAL[j]) { [GAL[i], GAL[j]] = [GAL[j], GAL[i]]; drawGal(); } }
+  else if (act === 'grm') { const [u] = GAL.splice(+a.dataset.i, 1); if (/^\/img\//.test(u)) GREM.push(u); drawGal(); }
+  else if (act === 'gadd') { const v = $('#gurl').value.trim(); if (!/^(https:\/\/|\/img\/)/.test(v)) return toast('Paste a link starting with https://', 1); GAL.push(v); $('#gurl').value = ''; drawGal(); }
+  else if (act === 'wopen') walletModal(id);
+  else if (act === 'wfreeze') { const r = await post('admin/wallet-freeze', { id, off: +a.dataset.off }, 'Updated'); if (!r.error) { await loadUsers(); walletModal(id); drawWallet(); } }
+  else if (act === 'rcode' || act === 'rset') { let code = ''; if (act === 'rset') { code = prompt('New referral code (4–12 letters or numbers):', ''); if (!code) return; } const r = await post('admin/ref-code', { id, code }, 'Referral code: ' + (code || 'new one made')); if (!r.error) { await loadUsers(); walletModal(id); drawWallet(); } }
+  else if (act === 'lotx') { if (!confirm('Remove the money left in this credit?')) return; const r = await post('admin/wallet-lot', { lot_id: id, action: 'expire' }, 'Removed'); if (!r.error) { await loadUsers(); walletModal(+a.dataset.uid); drawWallet(); } }
+  else if (act === 'copy') { try { await navigator.clipboard.writeText(a.dataset.v); toast('Copied'); } catch { toast('Copy failed, select the text and copy', 1); } }
+  else if (act === 'exshare') { if (a.dataset.do === 'off' && !confirm('Partners will lose access. Continue?')) return; const r = await post('admin/expense-share', { action: a.dataset.do }, a.dataset.do === 'off' ? 'Sharing is off' : 'New link ready'); if (!r.error) drawExpenses(); }
+  else if (act === 'exedit') { S.exedit = arr(S.exp?.rows).find(z => z.id === id); drawExpenses(); }
+  else if (act === 'exnew') { S.exedit = null; drawExpenses(); }
+  else if (act === 'exdel') { if (!confirm('Delete this expense?')) return; const r = await post('admin/expense-delete', { id }, 'Deleted'); if (!r.error) drawExpenses(); }
+  else if (act === 'excsv') download('itraveda-expenses.csv', [['Date', 'Type', 'Product', 'Note', 'Amount'], ...arr(S.exp?.rows).map(z => [z.day, z.category, z.pname ? z.pname + ' ' + (z.psize || '') : '', z.note, z.amount])]);
+  else if (act === 'srp') { const r = await api('admin/sr-pickups'); if (r.error) return toast(r.error, 1); $('#srp').innerHTML = r.names.map(n => `<option value="${x(n)}">`).join(''); if (r.names[0] && !$('[name=sr_pickup]').value) $('[name=sr_pickup]').value = r.names[0]; toast(r.names.length + ' pickup location(s) found'); }
+  else if (act === 'cgrants') grantsModal(a.dataset.code);
+  else if (act === 'grev') { const r = await post('admin/coupon-grant', { code: a.dataset.code, email: a.dataset.email, remove: 1 }, 'Removed'); if (!r.error) grantsModal(a.dataset.code); }
+  else if (act === 'cdel') { if (!confirm('Delete coupon ' + a.dataset.code + '?')) return; const r = await post('admin/coupon-delete', { code: a.dataset.code }, 'Coupon deleted'); if (!r.error) { S.coupons = arr(await api('admin/coupons')); render(); } }
+  else if (act === 'pdel') { const p = S.products.find(z => z.id === id); if (!confirm(`Delete ${p.name} ${p.size || ''} permanently? Past orders keep their details. To just hide it, switch Live off instead.`)) return; const r = await post('admin/product-delete', { id }, 'Product deleted'); if (!r.error) { S.products = arr(await api('admin/products')); render(); } }
+  else if (act === 'pmove') { const r = await post('admin/product-move', { id, dir: a.dataset.dir }); if (!r.error) { S.products = arr(await api('admin/products')); drawProducts(); } }
+  else if (act === 'pdup') { const p = { ...S.products.find(z => z.id === id) }; delete p.id; p.slug = ''; p.size = ''; productForm(p); $('#mt').textContent = 'New size / copy: set the size and price'; }
+});
+document.addEventListener('change', async e => {
+  const t = e.target;
+  if (t.id === 'up') { const fs = [...t.files]; t.value = ''; if (fs.length) uploadPhotos(fs); }
+  else if (t.dataset.a === 'n:lotexp') { const r = await post('admin/wallet-lot', { lot_id: +t.dataset.id, exp: t.value.trim() }, 'Expiry updated'); if (!r.error) { await loadUsers(); drawWallet(); } }
+});
+
 /* ---------- modal ---------- */
 const openModal = () => $('#mbg').classList.add('on'), closeModal = () => $('#mbg').classList.remove('on');
 document.addEventListener('keydown', e => { if (e.key === 'Escape') closeModal(); });
@@ -456,6 +629,10 @@ document.addEventListener('click', async e => {
 document.addEventListener('change', async e => {
   const t = e.target;
   if (t.dataset.status) setStatus(+t.dataset.status, t.value, null, 'Status updated');
+  else if (t.dataset.a === 'quick') { // edit MRP, price or stock right in the products table
+    const p = S.products.find(z => z.id === +t.dataset.id), f = t.dataset.f, was = p[f], r = await post('admin/product-quick', { id: p.id, [f]: t.value === '' ? 0 : +t.value }, 'Saved');
+    if (r.error) t.value = was; else { p[f] = t.value === '' ? 0 : +t.value; if (f === 'stock') t.closest('td').classList.toggle('low', p.stock <= 5); }
+  }
   else if (t.dataset.a === 'live') {
     const p = S.products.find(z => z.id === +t.dataset.id), r = await post('admin/product', { ...p, active: t.checked ? 1 : 0 }, t.checked ? 'Product is live' : 'Product hidden');
     if (r.error) t.checked = !t.checked; else { p.active = t.checked ? 1 : 0; }
@@ -474,9 +651,20 @@ $('#lf').onsubmit = async e => {
   else $('#lm').textContent = r.token ? 'This account is not an admin.' : (r.error || 'Could not sign in');
   btn.disabled = false;
 };
+$('#fgo').onclick = () => { $('#lf').hidden = true; $('#ff').hidden = false; };
+$('#fback').onclick = () => { $('#ff').hidden = true; $('#lf').hidden = false; };
+let ffSent = false;
+$('#ff').onsubmit = async e => {
+  e.preventDefault(); const d = Object.fromEntries(new FormData(e.target)), m = $('#fm'); $('#ffb').disabled = true; m.className = 'msg';
+  const r = ffSent ? await api('reset', d) : await api('otp', { email: d.email, purpose: 'reset' });
+  $('#ffb').disabled = false;
+  if (r.error) { m.className = 'msg err'; m.textContent = r.error; return; }
+  if (!ffSent) { ffSent = true; $('#ff2').hidden = false; $('#ffb').textContent = 'Save new password'; m.className = 'msg ok'; m.textContent = 'If that email has an account, we sent a code. Enter it with your new password.'; }
+  else { ffSent = false; $('#ff2').hidden = true; $('#ffb').textContent = 'Send reset code'; $('#ff').hidden = true; $('#lf').hidden = false; $('#lm').className = 'msg ok'; $('#lm').textContent = 'Password updated. Sign in with the new password.'; }
+};
 async function boot() {
   if (!tok() || !await load()) { $('#login').hidden = false; $('#app').hidden = true; return; }
-  $('#login').hidden = true; $('#app').hidden = false; render();
+  $('#login').hidden = true; $('#app').hidden = false; api('admin/settings').then(r => { if (r.s) { S.set = r.s; if (location.hash === '#orders') render(); } }); render();
 }
 boot();
 </script></body></html>
