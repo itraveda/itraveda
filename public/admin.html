@@ -381,7 +381,7 @@ function drawProducts() {
 }
 const slugify = s => String(s).toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-+|-+$/g, '');
 function productForm(p) {
-  p = p || {}; const v = k => x(p[k] ?? ''), cats = CATS.includes(p.category) || !p.category ? CATS : [...CATS, p.category];
+  p = p || {}; const lk = p.look || {}, v = k => x(p[k] ?? ''), cats = CATS.includes(p.category) || !p.category ? CATS : [...CATS, p.category];
   $('#mt').textContent = p.id ? 'Edit product' : 'New product';
   $('#mb').innerHTML = `<form class="mf" id="pf"><input type="hidden" name="id" value="${v('id')}">
 <label>Name<input name="name" required maxlength="80" value="${v('name')}"></label><label>Hindi name<input name="name_hi" maxlength="80" placeholder="बेला" value="${v('name_hi')}"></label>
@@ -392,6 +392,11 @@ function productForm(p) {
 <label>Size group<input name="grp" maxlength="60" placeholder="same for all sizes, e.g. bela" value="${v('grp')}"></label><label>Size<input name="size" maxlength="30" placeholder="6 ml" value="${v('size')}"></label>
 <label class="full">Notes <span class="hint">comma separated, only from your batch sheet</span><input name="notes" maxlength="200" value="${v('notes')}"></label>
 <label class="full">When to wear <span class="hint">one line, an intention, no promised result</span><input name="intent" maxlength="160" value="${v('intent')}"></label>
+<div class="full"><b>Look</b> <span class="hint">colour, hero and reason line are shared by every size of this fragrance (the Size group)</span></div>
+<label>Accent colour <span class="hint">empty = default maroon</span><span class="up"><input type="color" id="lkp" value="${/^#[0-9a-f]{6}$/i.test(lk.color || '') ? x(lk.color) : '#6b1f2a'}" aria-label="Pick a colour" style="max-width:56px;padding:2px"><input name="look_color" id="lkc" maxlength="7" placeholder="#6b1f2a" value="${x(lk.color || '')}"></span></label>
+<label>Hero order <span class="hint">1 = first, 0 = none</span><input name="look_pos" type="number" min="0" max="99" value="${+lk.hero_pos || 0}"></label>
+<label class="chk full"><input type="checkbox" name="look_hero" ${lk.hero ? 'checked' : ''}> Hero product (shown big on the home page in the next update)</label>
+<label class="full">Reason line <span class="hint">max 90 characters, why this product is a hero</span><input name="look_why" maxlength="90" value="${x(lk.why || '')}"></label>
 <div class="full"><b>Photos</b> <span class="hint">first photo is the main one on cards and the product page</span><div id="gal" class="gal"></div>
 <p class="hint">Choose the <b>photo type</b> first, then add the photo. New photos go into this order by themselves: AI → Benefits → White → Other → Real. Old photos show “Type?”: set their type and press Auto-order if you want them sorted too.</p>
 <div class="up"><input id="gurl" placeholder="Or paste a photo link (https://…)"><button type="button" class="btn ghost sm" data-a="n:gadd">Add link</button><button type="button" class="btn ghost sm" data-a="n:gauto" title="Sort all photos: AI, Benefits, White, Other, Real">Auto-order</button></div>
@@ -401,8 +406,10 @@ function productForm(p) {
 <footer><button type="button" class="btn ghost" data-a="mclose">Cancel</button><button class="btn">Save product</button></footer></form>`;
   openModal();
   GAL = jparse(p.images, []).filter(Boolean); if (!GAL.length && p.img) GAL = [p.img]; GREM = []; GTYPE = { ...(p.ptypes || {}) }; drawGal();
+  const lkp = $('#lkp'), lkc = $('#lkc'); lkp.oninput = () => { lkc.value = lkp.value; }; lkc.oninput = () => { if (/^#[0-9a-f]{6}$/i.test(lkc.value)) lkp.value = lkc.value; };
   $('#pf').onsubmit = async e => {
     e.preventDefault(); const b = Object.fromEntries(new FormData(e.target)); b.active = e.target.active.checked ? 1 : 0; b.images = GAL; b.types = Object.fromEntries(GAL.filter(u => GTYPE[u]).map(u => [u, GTYPE[u]]));
+    b.look = { color: (b.look_color || '').trim(), why: (b.look_why || '').trim(), hero: e.target.look_hero.checked ? 1 : 0, hero_pos: +b.look_pos || 0 }; delete b.look_color; delete b.look_why; delete b.look_pos; delete b.look_hero;
     if (!b.id) delete b.id; if (!b.slug) b.slug = slugify(b.name);
     const r = await post('admin/product', b, 'Product saved'); if (r.error) return;
     GREM.forEach(u => api('admin/img-delete', { url: u })); closeModal(); S.products = arr(await api('admin/products')); const st = await api('admin/stats'); if (!st.error) S.stats = st; render();

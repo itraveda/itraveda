@@ -66,7 +66,7 @@ function addToCart(d, qty = 1) {
   fb('AddToCart', { content_ids: [String(d.id)], content_name: d.n, content_type: 'product', value: +d.p * qty, currency: 'INR' });
   window.gtag && gtag('event', 'add_to_cart', { currency: 'INR', value: +d.p * qty, items: [{ item_id: d.id, item_name: d.n, price: +d.p, quantity: qty }] });
 }
-const AV = (document.currentScript && new URL(document.currentScript.src).searchParams.get('v')) || '24';
+const AV = (document.currentScript && new URL(document.currentScript.src).searchParams.get('v')) || '25';
 const pimg = (u, k = '') => { u = String(u || ''); const m = /^\/products\/([\w.-]+?)(?:-(?:sm|th))?\.(?:webp|jpg)$/.exec(u); if (m) return `/products/${m[1]}${k ? '-' + k : ''}.webp?v=${AV}`; const n = /^\/img\/(p-[a-f0-9-]{36})(?:-(?:sm|th))?\.(webp|jpg)$/.exec(u); return n ? `/img/${n[1]}${k ? '-' + k : ''}.${n[2]}` : u; };
 const thumb = i => i.img ? `<img src="${esc(pimg(i.img, 'th'))}" alt="" loading="lazy">` : `<span style="font:600 26px Georgia;color:#6b1f2a">${esc((i.n || '?')[0])}</span>`;
 
@@ -119,6 +119,43 @@ document.addEventListener('click', e => {
   if (w) { e.preventDefault(); const l = store.get('itr_wish', []), id = +w.dataset.wish, k = l.indexOf(id); k < 0 ? l.push(id) : l.splice(k, 1); store.set('itr_wish', l); counts(); toast(k < 0 ? 'Saved to wishlist' : 'Removed from wishlist'); if ($('#wishlist')) wishPage($('#wishlist')); }
 });
 document.addEventListener('keydown', e => { if (e.key === 'Escape') closeAll(); });
+
+/* ---------- product cards: flip (button) and tilt + glare (mouse only) ---------- */
+{
+  const cn = navigator.connection, calm = matchMedia('(prefers-reduced-motion:reduce)').matches || !!(cn && (cn.saveData || /2g/.test(cn.effectiveType || '')));
+  if (calm) document.documentElement.classList.add('calm');
+  const fine = !calm && matchMedia('(hover:hover) and (pointer:fine)').matches;
+  let open = null, hot = null, raf = 0;
+  const rest = f => { f.classList.remove('tl'); ['--rx', '--ry'].forEach(k => f.style.removeProperty(k)); };
+  const flip = (f, on) => {
+    rest(f); if (hot === f) hot = null; f.classList.toggle('on', on);
+    const b = $('.fbtn', f); b.setAttribute('aria-expanded', on); b.setAttribute('aria-label', on ? 'Show photo' : 'Show notes and sizes');
+    if (on) open = f; else if (open === f) open = null;
+  };
+  document.addEventListener('click', e => {
+    const b = e.target.closest('.fbtn'), f = b && b.closest('.flip');
+    if (open && open !== f && !e.target.closest('.flip')) flip(open, false);
+    if (!b) return;
+    if (open && open !== f) flip(open, false);
+    flip(f, !f.classList.contains('on'));
+  });
+  document.addEventListener('keydown', e => { if (e.key === 'Escape' && open) { const f = open; flip(f, false); $('.fbtn', f).focus(); } });
+  if (fine) {
+    document.addEventListener('pointermove', e => {
+      const f = e.pointerType === 'mouse' && e.target.closest ? e.target.closest('.flip') : null;
+      if (hot && hot !== f) { rest(hot); hot = null; }
+      if (!f || f.classList.contains('on')) return;
+      hot = f; if (raf) return;
+      const x = e.clientX, y = e.clientY;
+      raf = requestAnimationFrame(() => {
+        raf = 0; if (hot !== f) return;
+        const r = f.getBoundingClientRect(), px = (x - r.left) / r.width, py = (y - r.top) / r.height, st = f.style;
+        f.classList.add('tl'); st.setProperty('--ry', ((px - .5) * 14).toFixed(1) + 'deg'); st.setProperty('--rx', ((.5 - py) * 14).toFixed(1) + 'deg'); st.setProperty('--gx', (px * 100).toFixed(0) + '%'); st.setProperty('--gy', (py * 100).toFixed(0) + '%');
+      });
+    }, { passive: true });
+    document.addEventListener('pointerout', e => { if (!e.relatedTarget && hot) { rest(hot); hot = null; } });
+  }
+}
 
 /* search */
 let sT; $('#sq').addEventListener('input', e => { clearTimeout(sT); sT = setTimeout(async () => {

@@ -21,6 +21,13 @@ CREATE TABLE IF NOT EXISTS messages(id INTEGER PRIMARY KEY,name TEXT,email TEXT,
 CREATE TABLE IF NOT EXISTS orders(id INTEGER PRIMARY KEY,ref TEXT UNIQUE,user_id INT,name TEXT,phone TEXT,email TEXT,addr TEXT,items TEXT,ship INT,total INT,method TEXT,status TEXT,pay_id TEXT,created TEXT DEFAULT CURRENT_TIMESTAMP, discount INT DEFAULT 0, coupon TEXT DEFAULT '', track TEXT DEFAULT '', state TEXT DEFAULT '', pay_ref TEXT DEFAULT '', prepaid_off INT DEFAULT 0, utm TEXT DEFAULT '', wallet_used INT DEFAULT 0, wallet_take TEXT DEFAULT '', addr1 TEXT DEFAULT '', addr2 TEXT DEFAULT '', city TEXT DEFAULT '', pin TEXT DEFAULT '', carrier TEXT DEFAULT '', track_url TEXT DEFAULT '', ship_status TEXT DEFAULT '', sr_order_id TEXT DEFAULT '', sr_shipment_id TEXT DEFAULT '', label_url TEXT DEFAULT '');
 CREATE TABLE IF NOT EXISTS otps(email TEXT,purpose TEXT,hash TEXT,exp INT,tries INT DEFAULT 0,PRIMARY KEY(email,purpose));
 CREATE TABLE IF NOT EXISTS photo_types(url TEXT PRIMARY KEY, type TEXT);
+CREATE TABLE IF NOT EXISTS product_look(
+  key TEXT PRIMARY KEY,      -- product group (the grp value), or the slug if the product has no group
+  color TEXT DEFAULT '',     -- accent colour like #6b1f2a (empty = default maroon)
+  why TEXT DEFAULT '',       -- short reason line for the hero (about 90 characters)
+  hero INT DEFAULT 0,        -- 1 = hero product
+  hero_pos INT DEFAULT 0     -- order among heroes
+);
 CREATE TABLE IF NOT EXISTS products(id INTEGER PRIMARY KEY,slug TEXT UNIQUE,name TEXT,tagline TEXT,category TEXT,price INT,stock INT DEFAULT 50,img TEXT DEFAULT '',desc TEXT,active INT DEFAULT 1, grp TEXT DEFAULT '', size TEXT DEFAULT '', name_hi TEXT DEFAULT '', notes TEXT DEFAULT '', intent TEXT DEFAULT '', scent TEXT DEFAULT '', mrp INT DEFAULT 0, images TEXT DEFAULT '', cost INT DEFAULT 0, pos INT DEFAULT 0);
 CREATE TABLE IF NOT EXISTS resets(token TEXT PRIMARY KEY,user_id INT,exp INT);
 CREATE TABLE IF NOT EXISTS reviews(id INTEGER PRIMARY KEY,product_id INT,name TEXT,rating INT,text TEXT,approved INT DEFAULT 0,created TEXT DEFAULT CURRENT_TIMESTAMP);

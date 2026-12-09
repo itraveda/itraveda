@@ -1,4 +1,4 @@
-import { J, mail, mailOn, hashPw, checkPw, sign, verify, hmacHex, safeEq, emailOk, cleanPhone, phoneOk, strongPw, rand6, esc } from '../../lib/util.js';
+import { J, mail, mailOn, hashPw, checkPw, sign, verify, hmacHex, safeEq, emailOk, cleanPhone, phoneOk, strongPw, rand6, esc, colorOk } from '../../lib/util.js';
 import { SITE, RETIRED_COUPONS, siteOrigin, orderNo, prepaidOff } from '../../lib/site.js';
 import { getSettings, n as sn, on as son } from '../../lib/settings.js';
 import * as W from '../../lib/wallet.js';
@@ -603,9 +603,10 @@ const ADMIN = {
   },
   'GET orders': async c => J((await c.D.prepare('select * from orders order by id desc limit 200').all()).results),
   'GET products': async c => {
-    const [p, t] = await Promise.all([c.D.prepare('select * from products order by id desc').all(), c.D.prepare('select url,type from photo_types').all().catch(() => ({ results: [] }))]);
+    const [p, t, lk] = await Promise.all([c.D.prepare('select * from products order by id desc').all(), c.D.prepare('select url,type from photo_types').all().catch(() => ({ results: [] })), (async () => { try { return await c.D.prepare('select key,color,why,hero,hero_pos from product_look').all(); } catch { return { results: [] }; } })()]);
     const ty = {}; for (const r of t.results) ty[r.url] = r.type;
-    return J(p.results.map(r => { let im = []; try { im = JSON.parse(r.images || '[]'); } catch { /* none */ } const pt = {}; for (const u of im) if (ty[u]) pt[u] = ty[u]; return { ...r, ptypes: pt }; }));
+    const lo = {}; for (const r of lk.results) lo[r.key] = { color: r.color, why: r.why, hero: r.hero, hero_pos: r.hero_pos };
+    return J(p.results.map(r => { let im = []; try { im = JSON.parse(r.images || '[]'); } catch { /* none */ } const pt = {}; for (const u of im) if (ty[u]) pt[u] = ty[u]; return { ...r, ptypes: pt, look: lo[r.grp || r.slug] || null }; }));
   },
   'GET report': async c => {
     const t = {};
@@ -663,6 +664,7 @@ const ADMIN = {
     const mainImg = imgs[0] || clean(b.img, 300);
     if (!slug || !clean(b.name, 80) || !(price >= 0) || !(stock >= 0)) return J({ error: 'Name, slug, price and stock are required (numbers cannot be negative)' }, 400);
     if (mrp && mrp < price) return J({ error: 'MRP cannot be lower than the selling price (leave it 0 to hide the MRP)' }, 400);
+    if (b.look && typeof b.look === 'object' && clean(b.look.color, 40) && !colorOk(clean(b.look.color, 40))) return J({ error: 'Look colour must be like #6b1f2a (6 letters or digits after #). Leave it empty for the default maroon.' }, 400);
     const active = b.active == 0 ? 0 : 1, before = b.id ? await c.D.prepare('select stock from products where id=?').bind(+b.id).first() : null;
     if (active && price <= 0) return J({ error: 'Set a price above 0 before turning a product on' }, 400);
     const a = [slug, clean(b.name, 80), clean(b.tagline, 160), clean(b.category, 60), price, stock, mainImg, clean(b.desc, 2000), active, clean(b.grp, 60), clean(b.size, 30), clean(b.name_hi, 80), clean(b.notes, 200), clean(b.intent, 160), clean(b.scent, 20), mrp, JSON.stringify(imgs), cost, pos];
@@ -674,6 +676,14 @@ const ADMIN = {
     if (b.types && typeof b.types === 'object') {
       const rows = imgs.filter(u => PHOTO_TYPES.includes(b.types[u])).map(u => c.D.prepare('insert into photo_types(url,type) values(?,?) on conflict(url) do update set type=excluded.type').bind(u, b.types[u]));
       if (rows.length) try { await c.D.batch(rows); } catch { /* the product itself is saved */ }
+    }
+    // Look (accent colour, hero switch, order, reason line): one row per size group, so every size of a fragrance shares it.
+    if (b.look && typeof b.look === 'object') {
+      const key = clean(b.grp, 60) || slug, color = clean(b.look.color, 7).toLowerCase(), why = clean(b.look.why, 90), hero = b.look.hero ? 1 : 0, hpos = Math.max(0, Math.min(99, Math.round(+b.look.hero_pos) || 0));
+      try {
+        if (!color && !why && !hero && !hpos) await c.D.prepare('delete from product_look where key=?').bind(key).run();
+        else await c.D.prepare('insert into product_look(key,color,why,hero,hero_pos) values(?,?,?,?,?) on conflict(key) do update set color=excluded.color,why=excluded.why,hero=excluded.hero,hero_pos=excluded.hero_pos').bind(key, color, why, hero, hpos).run();
+      } catch { /* the product itself is saved; the Look table is made by itraveda_all.sql */ }
     }
     if (b.id && active && before && before.stock <= 0 && stock > 0) await notifyRestock(c, +b.id);
     return J({ ok: 1 });

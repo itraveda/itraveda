@@ -1,3 +1,23 @@
+# Latest update: Premium upgrade, Phase 1 (v33)
+
+Run `npx wrangler d1 execute itraveda-db --remote --file=itraveda_all.sql` once (safe to run again). It only adds one new table, `product_look`. If you forget, the site still works with the default maroon colour; Admin just cannot keep the Look box until the table exists.
+Then `npm i --no-save esbuild`, `node build.mjs` (rebuilds `public/app.js` and `public/style.css`), commit and push. Version is now `?v=25`.
+
+**What is new**
+- **Paper cards.** No white box any more: the photo sits on warm paper, text sits on the page. White-background photos melt into the paper (`mix-blend-mode:multiply`).
+- **3D flip.** Every card has a small flip button (bottom right of the photo). It turns the photo over: scent, notes, "when to wear", sizes, price and Add to cart (or Choose size for fragrances with several sizes). Esc or the button flips it back. The card photo is still a normal link, so Google and screen readers see the products as before.
+- **Tilt and glare** on desktop (mouse only): the card leans toward the pointer and light moves over it.
+- **Colour per product.** Admin -> Products -> edit -> **Look**: accent colour, Hero switch, Hero order and a reason line (90 characters). Saved per size group, so every size of one fragrance shares it. The product page glows in that colour and the flip back uses a dark version of it. Empty colour = default maroon. Only `#rrggbb` is accepted (checked on the server).
+- **Smooth page changes** (View Transitions, CSS only) in browsers that support it; the header stays fixed. Other browsers load pages as before.
+- Motion is off for `prefers-reduced-motion`, Data Saver and 2G (the flip still works, just without animation).
+- Nothing changed in checkout, cart, payment, wallet, orders, mail, invoices or SEO data.
+
+**Phases (the rest of the plan)**
+1. **Phase 1 (this update):** database table, Admin Look box, paper cards, flip and tilt on cards, colour glow, page transitions.
+2. **Phase 2:** product page Flip button and drag-to-tilt on the main photo; designed full-screen mobile menu.
+3. **Phase 3:** hero cut-out photos (transparent WebP), home hero arc with Kashmiri Oudh in the centre, scroll-speed motion, collections as a deck. Uses the Hero switch, order and reason line saved in Phase 1.
+4. **Phase 4 (optional):** canvas glass-wrap effect for labels.
+
 # Latest update: Hindi font (v32)
 
 No database step. The Hindi text (tagline, product Hindi names) no longer loads the Noto Serif Devanagari font from Google; it uses the font already on the visitor's phone or computer (Noto, Kohinoor, Devanagari Sangam, Nirmala UI or Mangal). One download less on the first visit. To bring the Google font back, add `&family=Noto+Serif+Devanagari:wght@500` to the font link in `lib/layout.js`. Version is now `?v=24`.

@@ -1,4 +1,4 @@
-import { esc, inr, pimg } from '../../lib/util.js';
+import { esc, inr, pimg, lookVars } from '../../lib/util.js';
 import { SITE, CATS, LEGACY, catSlug, siteOrigin, biz, nounOf, pctOff, range, vLabel } from '../../lib/site.js';
 import { page, card, bottle, stars, notFound, breadcrumbLD, priceBlock, ICON } from '../../lib/layout.js';
 import { listProducts } from '../../lib/catalog.js';
@@ -14,11 +14,12 @@ export async function onRequest(ctx) {
     return to ? Response.redirect(origin + (to.startsWith('/') ? to : '/product/' + to), 301) : notFound(ctx, 'Product');
   }
   const url = origin + '/product/' + p.slug, ck = catSlug(p.category), cat = CATS[ck];
-  const [rvq, sibq, rel, gift] = await Promise.all([
+  const [rvq, sibq, rel, gift, look] = await Promise.all([
     D.prepare('select name,rating,text,created from reviews where product_id=? and approved=1 order by id desc limit 20').bind(p.id).all(),
     p.grp ? D.prepare('select slug,size,price,mrp,stock,img from products where grp=? and active=1 and price>0 order by price,id').bind(p.grp).all() : { results: [] },
     ck ? listProducts(env, { cat: ck, limit: 8 }) : [],
-    D.prepare('select id,slug,name,price from products where slug=? and active=1 and price>0 and stock>0').bind(SITE.giftSlug).first()
+    D.prepare('select id,slug,name,price from products where slug=? and active=1 and price>0 and stock>0').bind(SITE.giftSlug).first(),
+    (async () => { try { return await D.prepare('select color from product_look where key=?').bind(p.grp || p.slug).first(); } catch { return null; } })() // table is made by itraveda_all.sql; missing = default colour
   ]);
   const rv = rvq.results, sib = sibq.results, related = rel.filter(x => !(p.grp && x.grp === p.grp) && x.id !== p.id).slice(0, 4);
   const avg = rv.length ? rv.reduce((a, x) => a + x.rating, 0) / rv.length : 0;
@@ -68,7 +69,7 @@ export async function onRequest(ctx) {
       }
     }],
     body: `<section class="wrap pad pdp-sec" data-vc data-id="${p.id}" data-n="${esc(title)}" data-p="${p.price}" data-cat="${esc(p.category)}"><nav class="crumbs" aria-label="Breadcrumb"><a href="/">Home</a> / <a href="/shop">Shop</a>${cat ? ` / <a href="/collection/${ck}">${esc(cat.name)}</a>` : ''}</nav>
-<div class="pdp"><div class="pdp-gal"><div class="pdp-media">${media}${off ? `<span class="badge">${off}% off</span>` : ''}</div>${thumbs}</div><div class="pdp-info">
+<div class="pdp"${lookVars(look?.color) ? ` style="${lookVars(look.color)}"` : ''}><div class="pdp-gal"><div class="pdp-media">${media}${off ? `<span class="badge">${off}% off</span>` : ''}</div>${thumbs}</div><div class="pdp-info">
 <small class="eyebrow">${esc(p.category)}</small><h1>${esc(title)}</h1>${hi}${rv.length ? `<p class="rate">${stars(avg)} <a href="#reviews">${avg.toFixed(1)} · ${rv.length} review${rv.length > 1 ? 's' : ''}</a></p>` : ''}
 <p class="tag">${esc(p.tagline)}</p>
 <p class="price-l"><b>${inr(p.price)}</b>${p.mrp > p.price ? ` <s class="mrp">${inr(p.mrp)}</s> <span class="off">${off}% off</span>` : ''}<small>Inclusive of all taxes</small></p>${low}${coupon}${sizes}${buy}${dlv}
