@@ -554,19 +554,7 @@ const pp = $('[data-prepaid]'); if (pp && online() && saveText()) { $('span', pp
   if (cv && bt) {
     const calm = document.documentElement.classList.contains('calm'), A = 75 * Math.PI / 180, [cx, R, y0, y1] = cv.dataset.g.split(',').map(Number), H = y1 - y0;
     let cut, lab, g, rot = 0, v = 0, raf = 0, drag = null, lastX = 0, lastT = 0, ready = 0;
-    const draw = () => {
-      g.clearRect(0, 0, cv.width, cv.height); g.drawImage(cut, 0, 0);
-      const lw = lab.width, x0 = Math.max(0, Math.floor(cx - R)), x1 = Math.min(cv.width, Math.ceil(cx + R));
-      for (let x = x0; x < x1; x++) {
-        const u = (x + .5 - cx) / R; if (u <= -1 || u >= 1) continue;
-        let t = Math.asin(u) + rot; t = Math.atan2(Math.sin(t), Math.cos(t)); // -PI..PI
-        const q = Math.abs(t) <= A ? t : (t > 0 ? t - Math.PI : t + Math.PI); // the same label again on the far side; a narrow gap between the two
-        g.drawImage(lab, Math.max(0, Math.min(lw - 1.2, (q + A) / (2 * A) * lw)), 0, 1.2, lab.height, x, y0, 1, H);
-      }
-      // glass shading: dark rim on both sides, a fixed soft highlight
-      const s = g.createLinearGradient(cx - R, 0, cx + R, 0); s.addColorStop(0, 'rgba(0,0,0,.55)'); s.addColorStop(.14, 'rgba(0,0,0,.08)'); s.addColorStop(.3, 'rgba(255,255,255,.26)'); s.addColorStop(.4, 'rgba(255,255,255,0)'); s.addColorStop(.82, 'rgba(0,0,0,.06)'); s.addColorStop(1, 'rgba(0,0,0,.6)');
-      g.fillStyle = s; g.fillRect(cx - R, y0, 2 * R, H);
-    };
+    const draw = () => window.itrBottleDraw(g, cut, lab, cv, cx, R, y0, H, rot, A);
     const tick = () => {
       raf = 0; if (!drag) { rot += v; v += ((calm ? 0 : .006) - v) * .04; if (Math.abs(v - (calm ? 0 : .006)) < 1e-4 && calm) v = 0; }
       draw(); if (!calm || drag || Math.abs(v) > 1e-4) raf = requestAnimationFrame(tick);
@@ -631,4 +619,72 @@ const pp = $('[data-prepaid]'); if (pp && online() && saveText()) { $('span', pp
   hs.addEventListener('touchend', () => { setTimeout(() => { paused = false; }, 6000); }, { passive: true });
   if ('IntersectionObserver' in window) new IntersectionObserver(es => { seen = es[0].isIntersecting; }).observe(hs);
   start();
+})();
+
+/* ---------- product page: whole-bottle turn (v44) + photo swipe ---------- */
+(() => {
+  // Turns the WHOLE bottle (cap, glass, label), not only the label: every row of the cut-out photo is treated as a slice of a cylinder and re-sampled for the new angle; the flat label is then wrapped on top.
+  const TP = Math.PI * 2, A2 = 88 * Math.PI / 180, SP = Math.sin(66 * Math.PI / 180); // the middle of the photo is wrapped round the bottle (no stretched edges)
+  window.itrBottleDraw = (g, cut, lab, cv, cx, R, y0, H, rot, A) => {
+    let m = cv._m;
+    if (!m) {
+      const w = cv.width, h = cv.height, oc = document.createElement('canvas'); oc.width = w; oc.height = h;
+      const o = oc.getContext('2d', { willReadFrequently: true }); o.drawImage(cut, 0, 0);
+      const src = o.getImageData(0, 0, w, h), s = src.data, xl = new Int16Array(h).fill(-1), xr = new Int16Array(h), t0 = new Float32Array(w * h);
+      let rmax = 0;
+      for (let y = 0; y < h; y++) {
+        let a = -1, b = -1; for (let x = 0; x < w; x++) if (s[(y * w + x) * 4 + 3] > 24) { if (a < 0) a = x; b = x; }
+        if (a < 0 || b - a < 3) continue;
+        xl[y] = a; xr[y] = b; const cr = (a + b + 1) / 2, rr = (b - a + 1) / 2; rmax = Math.max(rmax, rr);
+        for (let x = a; x <= b; x++) t0[y * w + x] = Math.asin(Math.max(-1, Math.min(1, (x + .5 - cr) / rr)));
+      }
+      const out = g.createImageData(w, h);
+      m = cv._m = { w, h, s, xl, xr, t0, out, rmax: rmax || R };
+    }
+    const { w, h, s, xl, xr, t0, out } = m, d = out.data; d.fill(0);
+    for (let y = 0; y < h; y++) {
+      const a = xl[y]; if (a < 0) continue;
+      const b = xr[y], cr = (a + b + 1) / 2, rr = (b - a + 1) / 2, row = y * w;
+      for (let x = a; x <= b; x++) {
+        let ph = t0[row + x] + rot; ph -= TP * Math.floor((ph + Math.PI) / TP); let ag = ph > A2 ? ph - Math.PI : ph < -A2 ? ph + Math.PI : ph; if (ag > A2) ag = A2; else if (ag < -A2) ag = -A2; const f = cr + rr * SP * (ag / A2) - .5; let i0 = Math.floor(f); const k = f - i0; let i1 = i0 + 1;
+        if (i0 < a) i0 = a; if (i1 > b) i1 = b; if (i0 > b) i0 = b;
+        const p = (row + i0) * 4, q = (row + i1) * 4, o = (row + x) * 4, k1 = 1 - k;
+        d[o] = s[p] * k1 + s[q] * k; d[o + 1] = s[p + 1] * k1 + s[q + 1] * k; d[o + 2] = s[p + 2] * k1 + s[q + 2] * k; d[o + 3] = s[p + 3] * k1 + s[q + 3] * k;
+      }
+    }
+    g.clearRect(0, 0, w, h); g.putImageData(out, 0, 0);
+    // the flat label, wrapped round the body (same label again on the far side, with a narrow gap)
+    A = 88 * Math.PI / 180; // the label spans (almost) half the bottle on each side, so the front and the far-side copy meet without a gap
+    const lw = lab.width, x0 = Math.max(0, Math.floor(cx - R)), x1 = Math.min(w, Math.ceil(cx + R));
+    for (let x = x0; x < x1; x++) {
+      const u = (x + .5 - cx) / R; if (u <= -1 || u >= 1) continue;
+      let t = Math.asin(u) + rot; t = Math.atan2(Math.sin(t), Math.cos(t));
+      const q = Math.abs(t) <= A ? t : (t > 0 ? t - Math.PI : t + Math.PI);
+      g.drawImage(lab, Math.max(0, Math.min(lw - 1.2, (q + A) / (2 * A) * lw)), 0, 1.2, lab.height, x, y0, 1, H);
+    }
+    // glass shading over the whole bottle: dark rim on both sides, a fixed soft highlight
+    const rm = Math.max(R, m.rmax), sh = g.createLinearGradient(cx - rm, 0, cx + rm, 0);
+    sh.addColorStop(0, 'rgba(0,0,0,.5)'); sh.addColorStop(.14, 'rgba(0,0,0,.07)'); sh.addColorStop(.3, 'rgba(255,255,255,.22)'); sh.addColorStop(.4, 'rgba(255,255,255,0)'); sh.addColorStop(.82, 'rgba(0,0,0,.05)'); sh.addColorStop(1, 'rgba(0,0,0,.55)');
+    g.save(); g.globalCompositeOperation = 'source-atop'; g.fillStyle = sh; g.fillRect(0, 0, w, h); g.restore();
+  };
+
+  // Product photos: swipe or drag left = next photo, right = previous; arrows on the photo for mouse users.
+  const $ = (s, r = document) => r.querySelector(s), $$ = (s, r = document) => [...r.querySelectorAll(s)];
+  const f = $('.pdp-flip'), face = f && $('.ff', f), media = face && $('.pdp-media', face), ths = $$('.pdp-thumbs .th');
+  if (!f || !media || ths.length < 2) return;
+  const calm = document.documentElement.classList.contains('calm') || matchMedia('(prefers-reduced-motion:reduce)').matches;
+  const cur = () => Math.max(0, ths.findIndex(t => t.classList.contains('on')));
+  const go = dir => {
+    if (f.classList.contains('spin') || f.classList.contains('on')) return;
+    const t = ths[(cur() + dir + ths.length) % ths.length], bar = t.parentElement; t.click();
+    if (bar && bar.scrollTo) bar.scrollTo({ left: t.offsetLeft - (bar.clientWidth - t.offsetWidth) / 2, behavior: calm ? 'auto' : 'smooth' });
+    const m = $('#gmain'); if (m && m.animate && !calm) m.animate([{ transform: `translateX(${dir * 46}px)`, opacity: .25 }, { transform: 'none', opacity: 1 }], { duration: 300, easing: 'cubic-bezier(.2,.7,.2,1)' });
+  };
+  [['prev', -1, '&#8249;', 'Previous photo'], ['next', 1, '&#8250;', 'Next photo']].forEach(([c, d, ch, al]) => { const b = document.createElement('button'); b.type = 'button'; b.className = 'gnav ' + c; b.innerHTML = ch; b.setAttribute('aria-label', al); b.addEventListener('click', e => { e.stopPropagation(); go(d); }); b.addEventListener('pointerdown', e => e.stopPropagation()); media.appendChild(b); });
+  let sx = 0, sy = 0, id = null;
+  face.addEventListener('pointerdown', e => { if (e.button || e.target.closest('button,canvas')) return; id = e.pointerId; sx = e.clientX; sy = e.clientY; });
+  const fin = e => { if (id !== e.pointerId) return; id = null; if (e.type !== 'pointerup') return; const dx = e.clientX - sx, dy = e.clientY - sy; if (Math.abs(dx) > 45 && Math.abs(dx) > Math.abs(dy) * 1.3) go(dx < 0 ? 1 : -1); };
+  ['pointerup', 'pointercancel', 'lostpointercapture'].forEach(n => face.addEventListener(n, fin));
+  face.addEventListener('dragstart', e => e.preventDefault());
+  face.addEventListener('keydown', e => { if (e.key === 'ArrowRight') go(1); else if (e.key === 'ArrowLeft') go(-1); });
 })();
