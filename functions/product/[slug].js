@@ -1,5 +1,5 @@
-import { esc, inr } from '../../lib/util.js';
-import { SITE, CATS, LEGACY, catSlug, siteOrigin, biz, nounOf, pctOff, range } from '../../lib/site.js';
+import { esc, inr, pimg } from '../../lib/util.js';
+import { SITE, CATS, LEGACY, catSlug, siteOrigin, biz, nounOf, pctOff, range, vLabel } from '../../lib/site.js';
 import { page, card, bottle, stars, notFound, breadcrumbLD, priceBlock, ICON } from '../../lib/layout.js';
 import { listProducts } from '../../lib/catalog.js';
 
@@ -16,7 +16,7 @@ export async function onRequest(ctx) {
   const url = origin + '/product/' + p.slug, ck = catSlug(p.category), cat = CATS[ck];
   const [rvq, sibq, rel, gift] = await Promise.all([
     D.prepare('select name,rating,text,created from reviews where product_id=? and approved=1 order by id desc limit 20').bind(p.id).all(),
-    p.grp ? D.prepare('select slug,size,price,mrp,stock,img from products where grp=? and active=1 and price>0 order by price').bind(p.grp).all() : { results: [] },
+    p.grp ? D.prepare('select slug,size,price,mrp,stock,img from products where grp=? and active=1 and price>0 order by price,id').bind(p.grp).all() : { results: [] },
     ck ? listProducts(env, { cat: ck, limit: 8 }) : [],
     D.prepare('select id,slug,name,price from products where slug=? and active=1 and price>0 and stock>0').bind(SITE.giftSlug).first()
   ]);
@@ -34,10 +34,10 @@ export async function onRequest(ctx) {
   const dlv = sold ? '' : `<div class="dlv"><label for="dpin">Check delivery date</label><div class="dlv-row"><input id="dpin" inputmode="numeric" maxlength="6" placeholder="Enter pin code" autocomplete="postal-code"><button class="btn sm ghost" type="button" id="dcheck">Check</button></div><p class="fld-hint" id="dres" aria-live="polite"></p></div>`;
   const shareBtn = `<p class="share-row"><button class="linkb" type="button" data-share="${esc(url)}" data-t="${esc(title)}">Share this ${noun === 'product' ? 'product' : 'fragrance'}</button></p>`;
 
-  const sizes = sib.length > 1 ? `<div class="size-h">Size <small>${esc(p.size)}</small></div><div class="sizes" role="group" aria-label="Size">${sib.map(s => { const o = pctOff(s.mrp, s.price); return `<a class="size${s.slug === p.slug ? ' on' : ''}${s.stock <= 0 ? ' out' : ''}" href="/product/${esc(s.slug)}" ${s.slug === p.slug ? 'aria-current="true"' : ''}><b>${esc(s.size)}</b><span>${inr(s.price)}</span>${s.mrp > s.price ? `<s>${inr(s.mrp)}</s>` : ''}${o ? `<em>${o}% off</em>` : ''}</a>`; }).join('')}</div>` : '';
-  const media = img ? `<img id="gmain" src="${esc(gal[0] || img)}" alt="${esc(title)} ${noun} by Itraveda" width="800" height="800" fetchpriority="high" decoding="async">` : bottle(p.name, 'big', noun);
-  const thumbs = gal.length > 1 ? `<div class="pdp-thumbs" role="group" aria-label="Product photos">${gal.map((u, i) => `<button type="button" class="th${i ? '' : ' on'}" data-gthumb="${esc(u)}" aria-label="Photo ${i + 1}"><img src="${esc(u)}" alt="" width="72" height="72" loading="lazy" decoding="async"></button>`).join('')}</div>` : '';
-  const addAttrs = `data-id="${p.id}" data-n="${esc(title)}" data-p="${p.price}" data-m="${p.mrp || 0}" data-slug="${esc(p.slug)}" data-img="${esc(img)}"`;
+  const sizes = sib.length > 1 ? `<div class="size-h">${vLabel(p.grp)} <small>${esc(p.size)}</small></div><div class="sizes" role="group" aria-label="${vLabel(p.grp)}">${sib.map(s => { const o = pctOff(s.mrp, s.price); return `<a class="size${s.slug === p.slug ? ' on' : ''}${s.stock <= 0 ? ' out' : ''}" href="/product/${esc(s.slug)}" ${s.slug === p.slug ? 'aria-current="true"' : ''}><b>${esc(s.size)}</b><span>${inr(s.price)}</span>${s.mrp > s.price ? `<s>${inr(s.mrp)}</s>` : ''}${o ? `<em>${o}% off</em>` : ''}</a>`; }).join('')}</div>` : '';
+  const media = img ? `<img id="gmain" src="${esc(pimg(gal[0] || img))}" alt="${esc(title)} ${noun} by Itraveda" width="800" height="800" fetchpriority="high" decoding="async">` : bottle(p.name, 'big', noun);
+  const thumbs = gal.length > 1 ? `<div class="pdp-thumbs" role="group" aria-label="Product photos">${gal.map((u, i) => `<button type="button" class="th${i ? '' : ' on'}" data-gthumb="${esc(pimg(u))}" aria-label="Photo ${i + 1}"><img src="${esc(pimg(u, 'th'))}" alt="" width="72" height="72" loading="lazy" decoding="async"></button>`).join('')}</div>` : '';
+  const addAttrs = `data-id="${p.id}" data-n="${esc(title)}" data-p="${p.price}" data-m="${p.mrp || 0}" data-slug="${esc(p.slug)}" data-img="${esc(pimg(img, 'th'))}"`;
   const buy = sold ? `<p class="soldout"><b>Currently sold out</b></p><form class="box notify" data-notify data-pid="${p.id}" novalidate><b>Tell me when it is back</b><div class="dlv-row"><input type="email" name="email" required maxlength="120" placeholder="Your email" autocomplete="email" aria-label="Your email"><button class="btn sm">Notify me</button></div><p class="msg" role="status"></p></form>` : `<div class="buy"><label class="qty">Qty<select id="qty" aria-label="Quantity">${[1, 2, 3, 4, 5, 6].map(n => `<option>${n}</option>`).join('')}</select></label><button class="btn add" ${addAttrs}>Add to cart</button><button class="wish inline" data-wish="${p.id}" aria-label="Add to wishlist" aria-pressed="false">${ICON.heart}</button></div>`;
   const rvHtml = rv.map(x => `<article class="rev">${stars(x.rating)} <b>${esc(x.name)}</b><p>${esc(x.text)}</p></article>`).join('') || '<p class="muted">No reviews yet. Be the first to share your experience.</p>';
   const b = biz(env), hi = p.name_hi ? `<p class="hi-l" lang="hi">${esc(p.name_hi)}</p>` : '';
@@ -51,7 +51,7 @@ export async function onRequest(ctx) {
   const hrs = b.hours ? ' · ' + esc(b.hours) : '';
   const support = b.wa ? `<a href="https://wa.me/${b.wa}" rel="noopener"><b>WhatsApp support</b></a>${hrs}` : `<b>Need help?</b> <a href="/contact">Contact us</a>${hrs}`;
   const perks = `<ul class="perks"><li>${ICON.truck}<span><b>Dispatched in ${SITE.processingDays} working days</b> · delivery in ${SITE.deliveryDays} working days. ${freeLine}.</span></li><li>${ICON.cash}<span><b>Cash on Delivery</b> available</span></li><li data-prepaid hidden>${ICON.cash}<span></span></li><li>${ICON.shield}<span><b>Damaged in transit?</b> Tell us within ${SITE.returnWindow} of delivery with an unboxing photo and we will arrange a replacement or refund after checking.</span></li><li>${ICON.chat}<span>${support}</span></li></ul>`;
-  const details = `<dl class="spec"><div><dt>Type</dt><dd>${esc(cap(noun === 'product' ? p.category : noun))}</dd></div>${p.size ? `<div><dt>Size</dt><dd>${esc(p.size)}</dd></div>` : ''}${sib.length > 1 ? `<div><dt>Also in</dt><dd>${esc(sib.filter(s => s.slug !== p.slug).map(s => s.size).join(', '))}</dd></div>` : ''}<div><dt>MRP</dt><dd>${p.mrp > p.price ? `${inr(p.mrp)} (you save ${inr(p.mrp - p.price)})` : inr(p.price)}</dd></div></dl>`;
+  const details = `<dl class="spec"><div><dt>Type</dt><dd>${esc(cap(noun === 'product' ? p.category : noun))}</dd></div>${p.size ? `<div><dt>${vLabel(p.grp)}</dt><dd>${esc(p.size)}</dd></div>` : ''}${sib.length > 1 ? `<div><dt>Also in</dt><dd>${esc(sib.filter(s => s.slug !== p.slug).map(s => s.size).join(', '))}</dd></div>` : ''}<div><dt>MRP</dt><dd>${p.mrp > p.price ? `${inr(p.mrp)} (you save ${inr(p.mrp - p.price)})` : inr(p.price)}</dd></div></dl>`;
   const nm = noun === 'product' ? p.name : p.name + ' ' + cap(noun);
   const sentence = `${title} ${noun === 'product' ? '' : noun + ' '}at ${inr(p.price)}${p.mrp > p.price ? ` (MRP ${inr(p.mrp)})` : ''}. `.replace(/\s+/g, ' ');
 

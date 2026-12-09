@@ -3,6 +3,30 @@
 Server-rendered storefront (good for SEO) on Cloudflare Pages Functions and D1 (SQLite).
 Payments: Razorpay, Cashfree and Cash on Delivery. The whole site is in English; only the tagline is in Hindi.
 
+**Photo clean-up, order and speed (v26).** Run `npx wrangler d1 execute itraveda-db --remote --file=migrate_v26_photo_order.sql` once after deploying (safe to run again). What changed:
+- 6 duplicate photos removed. The Gemini sparkle watermark was removed from 26 photos (the invisible SynthID mark cannot be removed).
+- Every product now shows photos in the same order: white packshot, styled/lifestyle shots, real photos, infographic, model ads. The first photo is the card photo.
+- Photos are WebP in three sizes: `NAME.webp` (1200 px, product page), `NAME-sm.webp` (cards) and `NAME-th.webp` (thumbnails). Code builds the right URL with `pimg()` in `lib/util.js`. Photos are `.webp` in the database too.
+- Photos, `style.css` and `app.js` are cached for a year (`public/_headers`). The URL carries a version (`?v=18`). If you ever replace a photo under the same name, or edit `style.css` or `app.js`, bump `ASSET_V` in `lib/util.js` and change `?v=18` in `public/*.html` and in `public/app.js` (fallback).
+- Home page: each collection tile shows a product photo, and every list shows products with photos first.
+- Videos re-encoded (28 MB to 11 MB).
+
+**New product photos (v25).** Run `npx wrangler d1 execute itraveda-db --remote --file=migrate_v25_photos.sql` once after deploying (safe to run again). It attaches 5 photos (in `public/products/`) to Chameli 3 ml.
+
+**New product photos (v24).** Run `npx wrangler d1 execute itraveda-db --remote --file=migrate_v24_photos.sql` once after deploying (safe to run again). It attaches photos (in `public/products/`) to Camphor, Gandharaja 6 ml, Creed Virgin 50 ml and 100 ml, Chirantan 12 ml and Chameli 6 ml.
+
+**New product photos (v23).** Run `npx wrangler d1 execute itraveda-db --remote --file=migrate_v23_photos.sql` once after deploying (safe to run again). It attaches photos (in `public/products/`) to Kumkum 3 ml, Khas 3 ml and 6 ml, Kashmiri Oudh 100 ml and 50 ml, and Vellure 50 ml.
+
+**Diffuser lamp varieties + Makarand 12 ml photos (v22).** Run `npx wrangler d1 execute itraveda-db --remote --file=migrate_v22_lamp_varieties.sql` once after deploying (after v21; safe to run again). The Diffuser product now has a **Variety** menu (Om, Ganpati, Deer, Shri Ram, Jai Shri Ram, Design 1, Design 2), each with its own photos. The old `diffuser` product becomes the Om variety; the six new ones copy its price, MRP and stock, so set per-variety prices/stock in Admin if they differ. The same file gives Makarand 12 ml its own 6 photos. Short videos of every lamp are in `public/videos/` (`diffuser-om.mp4`, `-ganpati`, `-deer`, `-shri-ram`, `-jai-shri-ram`, `-design-1`, `-design-2`); product pages do not play videos yet, so they are stored only.
+
+**New product photos (v21).** Run `npx wrangler d1 execute itraveda-db --remote --file=migrate_v21_photos.sql` once after deploying (safe to run again). It attaches photos (in `public/products/`) to Gulab Jal (2) and Car Fragrance Cone (3).
+
+**New product photos (v20).** Run `npx wrangler d1 execute itraveda-db --remote --file=migrate_v20_pramodvan_photos.sql` once after deploying. It attaches photos (in `public/products/`) to Pramodvan 3 ml and 6 ml.
+
+**New product photos (v19).** Run `npx wrangler d1 execute itraveda-db --remote --file=migrate_v19_photos.sql` once after deploying. It attaches photos (in `public/products/`) to Urban King 50 ml, The Monarch 50 ml and 100 ml, Taruni 3 ml and 6 ml, Royal Beast 50 ml and 100 ml, Shrikhand 3 ml and 6 ml, Suvaas 12 ml and Saurabhya 12 ml.
+
+**New product photos (v17).** Run `npx wrangler d1 execute itraveda-db --remote --file=migrate_v17.sql` once after deploying. It attaches photos (in `public/products/`) to Bela 3 ml and 6 ml, Beyond Aura 50 ml and 100 ml, Black Crown 50 ml and 100 ml, Black Oudh 50 ml and 100 ml, White Oudh 50 ml and 100 ml, Vellure 50 ml, Urban King 100 ml, Vasundhara 3 ml and 6 ml, and Kashmiri Oudh 50 ml.
+
 ## v18: security hardening + speed
 Nothing breaks if you skip the database step. Optional: run `migrate_v13.sql` once (extra indexes only).
 **Security**
@@ -40,7 +64,7 @@ No database change. Replace the files and deploy.
 ## v14: Itraveda Wallet, referral, secret coupon, expenses, shipping, address rules
 **Run `migrate_v11.sql` before deploying** (after `migrate_v10.sql`; new database: schema, v2…v10, seed, then v11):
 `npx wrangler d1 execute itraveda-db --remote --file=migrate_v11.sql`
-- **Itraveda Wallet.** Every new account gets ₹100 that expires in 3 months. Wallet pays up to 50% of an order (after the coupon); coupon + wallet never take off more than ₹500 per order. Cancelled or expired orders give the wallet money back. Each credit has its own expiry and the one expiring first is used first. Admin → Wallet: add/remove money, change a credit's expiry, pause a customer's wallet, see history, set or regenerate referral codes.
+- **Itraveda Wallet.** Every new account gets ₹100 that expires in 3 months. An order can use up to 50% of the customer's wallet balance (never more than the order total after the coupon); coupon + wallet never take off more than ₹500 per order. Cancelled or expired orders give the wallet money back. Each credit has its own expiry and the one expiring first is used first. Admin → Wallet: add/remove money, change a credit's expiry, pause a customer's wallet, see history, set or regenerate referral codes.
 - **Referral.** Each customer gets a code (first 4 letters of the first name + 100, e.g. RAHU100; a taken code changes its last letter). A friend enters it at signup (or opens `/account?ref=CODE`): friend and referrer each get ₹100. The friend gets ₹100 in total, never signup bonus + referral. A code can be used once per new account; a person can earn at most 10 rewards; only 3 bonus accounts per internet connection per day. Admin → Settings can switch "pay the referrer after the friend's first order" (safer against fake accounts).
 - **Coupons.** `NEW10`: 10% off, max ₹500, only for a signed-in customer with no earlier order, once per customer, together with wallet. `ITRAVEDA25` (25% off, max ₹500) is **secret**: it works only for accounts you add in Admin → Coupons → Accounts; everyone else sees "not valid". Coupons now have: new-customer-only, once-per-customer, max ₹ off, secret, delete.
 - **Settings** (Admin → Settings): wallet and referral rules, social media links (footer), Shiprocket pickup name and parcel size, which couriers appear.

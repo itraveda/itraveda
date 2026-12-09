@@ -1,0 +1,14 @@
+-- v19: photos for Urban King 50 ml, The Monarch (50 ml, 100 ml), Taruni (3 ml, 6 ml), Royal Beast (50 ml, 100 ml), Shrikhand (3 ml, 6 ml), Suvaas 12 ml and Saurabhya 12 ml. The first photo of each list is the main photo; the rest form the product-page gallery.
+-- Photos are in public/products/. Run ONCE after deploying. Safe to run again.
+--   npx wrangler d1 execute itraveda-db --remote --file=migrate_v19_photos.sql
+UPDATE products SET img='/products/urban-king-50ml-1.webp', images='["/products/urban-king-50ml-1.webp","/products/urban-king-50ml-2.webp","/products/urban-king-50ml-3.webp","/products/urban-king-50ml-4.webp","/products/urban-king-50ml-5.webp","/products/urban-king-50ml-6.webp"]' WHERE slug='urban-king-perfume-50ml';
+UPDATE products SET img='/products/the-monarch-50ml-1.webp', images='["/products/the-monarch-50ml-1.webp","/products/the-monarch-50ml-2.webp","/products/the-monarch-50ml-3.webp","/products/the-monarch-50ml-4.webp","/products/the-monarch-50ml-5.webp","/products/the-monarch-50ml-6.webp"]' WHERE slug='the-monarch-perfume-50ml';
+UPDATE products SET img='/products/the-monarch-100ml-1.webp', images='["/products/the-monarch-100ml-1.webp","/products/the-monarch-100ml-2.webp","/products/the-monarch-100ml-3.webp","/products/the-monarch-100ml-4.webp","/products/the-monarch-100ml-5.webp","/products/the-monarch-100ml-6.webp"]' WHERE slug='the-monarch-perfume-100ml';
+UPDATE products SET img='/products/taruni-6ml-1.webp', images='["/products/taruni-6ml-1.webp"]' WHERE slug='taruni-6ml-attar';
+UPDATE products SET img='/products/taruni-3ml-1.webp', images='["/products/taruni-3ml-1.webp"]' WHERE slug='taruni-3ml-attar';
+UPDATE products SET img='/products/suvaas-12ml-1.webp', images='["/products/suvaas-12ml-1.webp","/products/suvaas-12ml-2.webp"]' WHERE slug='suvaas-12ml-sankalp-attar';
+UPDATE products SET img='/products/shrikhand-3ml-1.webp', images='["/products/shrikhand-3ml-1.webp"]' WHERE slug='shrikhand-3ml-attar';
+UPDATE products SET img='/products/shrikhand-6ml-1.webp', images='["/products/shrikhand-6ml-1.webp"]' WHERE slug='shrikhand-6ml-attar';
+UPDATE products SET img='/products/saurabhya-12ml-1.webp', images='["/products/saurabhya-12ml-1.webp","/products/saurabhya-12ml-2.webp","/products/saurabhya-12ml-3.webp","/products/saurabhya-12ml-4.webp","/products/saurabhya-12ml-5.webp"]' WHERE slug='saurabhya-12ml-sankalp-attar';
+UPDATE products SET img='/products/royal-beast-100ml-1.webp', images='["/products/royal-beast-100ml-1.webp","/products/royal-beast-100ml-2.webp"]' WHERE slug='royal-beast-perfume-100ml';
+UPDATE products SET img='/products/royal-beast-50ml-1.webp', images='["/products/royal-beast-50ml-1.webp","/products/royal-beast-50ml-2.webp","/products/royal-beast-50ml-3.webp","/products/royal-beast-50ml-4.webp","/products/royal-beast-50ml-5.webp","/products/royal-beast-50ml-6.webp"]' WHERE slug='royal-beast-perfume-50ml';

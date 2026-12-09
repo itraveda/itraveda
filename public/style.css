@@ -96,6 +96,7 @@ s.mrp,.mrp{color:var(--mute);font-weight:400;font-size:.78em;text-decoration:lin
 .size{align-items:center;text-align:center;min-width:0;padding:10px 8px;gap:1px;min-height:64px;justify-content:center}.size b{font-size:15px}.size span{font-size:14px;color:var(--m);font-weight:600}.size s{font-size:12px;color:var(--mute)}.size em{font-style:normal;font-size:11px;color:var(--ok);font-weight:600}
 .spec{margin:0 0 8px;display:grid;gap:0;max-width:460px}.spec div{display:flex;gap:12px;padding:9px 0;border-bottom:1px solid var(--line);font-size:14.5px}.spec dt{width:92px;color:var(--mute);flex:none}.spec dd{margin:0}
 .offer{color:var(--gl);font-weight:600;font-size:15px;margin:-4px 0 4px}
+.tile .tp{margin:-22px -22px 10px;aspect-ratio:1/1;overflow:hidden;border-radius:var(--r) var(--r) 0 0;background:#fff}.tile .tp img{width:100%;height:100%;object-fit:cover;transition:transform .4s}.tile:hover .tp img{transform:scale(1.05)}
 .tile em{font-style:normal;color:var(--g);font-weight:600;font-size:13.5px}
 .save-note{font-size:13px;color:var(--ok);font-weight:600;margin:0 0 8px}.cp-note b{color:var(--m)}
 .ci small s{color:var(--mute);margin-left:4px}
@@ -117,7 +118,7 @@ s.mrp,.mrp{color:var(--mute);font-weight:400;font-size:.78em;text-decoration:lin
   .topbar .wrap{flex-wrap:nowrap;justify-content:center;gap:10px;overflow:hidden;white-space:nowrap;padding-top:6px;padding-bottom:6px;font-size:12px}
   .hero-in{padding-top:18px;padding-bottom:26px;gap:8px;text-align:center}.hero-art{order:-1}.hero-bottle{width:72px}.hero .eyebrow.gold-t{margin-bottom:4px}.lead{font-size:15px;line-height:1.5;margin:0 auto 10px}.offer{font-size:14px;line-height:1.45}.hero-cta{justify-content:center}.hero-cta .btn{flex:1 1 150px}.hero h1{font-size:clamp(32px,9.5vw,42px);margin-bottom:.25em}
   .trust-g{grid-template-columns:1fr 1fr;gap:12px 10px;padding-top:14px;padding-bottom:14px}.trust-i{gap:9px}.trust-i svg{width:22px;height:22px}.trust-i b{font-size:13px}.trust-i div{font-size:12px}
-  .tiles{grid-template-columns:1fr 1fr;gap:10px}.tile{min-height:0;padding:16px 14px}.tile h3{font-size:20px}.tile p{display:none}.tile span{font-size:13px}
+  .tiles{grid-template-columns:1fr 1fr;gap:10px}.tile{min-height:0;padding:16px 14px}.tile .tp{margin:-16px -14px 8px}.tile h3{font-size:20px}.tile p{display:none}.tile span{font-size:13px}
   /* horizontal snap rails on the home page: more fragrances per thumb swipe, less scrolling */
   .grid.rail{display:grid;grid-auto-flow:column;grid-auto-columns:58%;grid-template-columns:none;gap:12px;overflow-x:auto;scroll-snap-type:x mandatory;margin:0 -16px;padding:2px 16px 12px;scrollbar-width:none;overscroll-behavior-x:contain}.grid.rail::-webkit-scrollbar{display:none}.grid.rail>*{scroll-snap-align:start}
   .grid{gap:12px}.card:hover{transform:none;box-shadow:none}.card .body{padding:10px 12px 12px}.card h3{font-size:19px;line-height:1.15}.card .tag{font-size:12.5px;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden;margin-bottom:8px;flex:0 1 auto}.card .eyebrow{font-size:10.5px;letter-spacing:.08em}.card .hi{font-size:13px}.sizes-l{margin-top:0}.card .price{font-size:17px}.card .foot{flex-direction:column;align-items:stretch;gap:8px;margin-top:auto}.card .foot .btn{width:100%;min-height:42px}.card .body>.foot{padding-top:2px}

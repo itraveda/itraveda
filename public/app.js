@@ -66,7 +66,9 @@ function addToCart(d, qty = 1) {
   fb('AddToCart', { content_ids: [String(d.id)], content_name: d.n, content_type: 'product', value: +d.p * qty, currency: 'INR' });
   window.gtag && gtag('event', 'add_to_cart', { currency: 'INR', value: +d.p * qty, items: [{ item_id: d.id, item_name: d.n, price: +d.p, quantity: qty }] });
 }
-const thumb = i => i.img ? `<img src="${esc(i.img)}" alt="" loading="lazy">` : `<span style="font:600 26px Georgia;color:#6b1f2a">${esc((i.n || '?')[0])}</span>`;
+const AV = (document.currentScript && new URL(document.currentScript.src).searchParams.get('v')) || '18';
+const pimg = (u, k = '') => { const m = /^\/products\/([\w.-]+?)(?:-(?:sm|th))?\.(?:webp|jpg)$/.exec(String(u || '')); return m ? `/products/${m[1]}${k ? '-' + k : ''}.webp?v=${AV}` : String(u || ''); };
+const thumb = i => i.img ? `<img src="${esc(pimg(i.img, 'th'))}" alt="" loading="lazy">` : `<span style="font:600 26px Georgia;color:#6b1f2a">${esc((i.n || '?')[0])}</span>`;
 
 /* ---------- shell: drawer, search, toast ---------- */
 document.body.insertAdjacentHTML('beforeend', `<div class="scrim" data-close></div>
@@ -124,7 +126,7 @@ let sT; $('#sq').addEventListener('input', e => { clearTimeout(sT); sT = setTime
   const hit = (await products() || []).filter(p => [p.name, p.name_hi, p.tagline, p.category, p.scent, p.size].join(' ').toLowerCase().includes(q));
   const low = new Map(); hit.forEach(p => { const k = p.grp || p.id, c = low.get(k); if (!c || p.price < c.price) low.set(k, { ...p, n: (c ? c.n : 0) + 1 }); else c.n++; });
   const list = [...low.values()].slice(0, 8);
-  r.innerHTML = list.map(p => `<a href="/product/${esc(p.slug)}"><span>${esc(p.name)} <small>${esc(p.category)}${p.n > 1 ? ' · ' + p.n + ' sizes' : p.size ? ' · ' + esc(p.size) : ''}</small></span><b>${p.n > 1 ? '<small>From </small>' : ''}${inr(p.price)}</b></a>`).join('') + `<a href="/shop?q=${encodeURIComponent(q)}"><span>See all results for “${esc(q)}”</span><b>→</b></a>`;
+  r.innerHTML = list.map(p => `<a href="/product/${esc(p.slug)}"><span>${esc(p.name)} <small>${esc(p.category)}${p.n > 1 ? ' · ' + p.n + (p.grp === 'diffuser' ? ' varieties' : ' sizes') : p.size ? ' · ' + esc(p.size) : ''}</small></span><b>${p.n > 1 ? '<small>From </small>' : ''}${inr(p.price)}</b></a>`).join('') + `<a href="/shop?q=${encodeURIComponent(q)}"><span>See all results for “${esc(q)}”</span><b>→</b></a>`;
 }, 180); });
 $('#sq').addEventListener('keydown', e => { if (e.key === 'Enter' && e.target.value.trim()) location.href = '/shop?q=' + encodeURIComponent(e.target.value.trim()); });
 
@@ -146,7 +148,7 @@ document.addEventListener('submit', async e => {
 async function wishPage(el) {
   const ids = store.get('itr_wish', []), all = await products() || [];
   const list = all.filter(p => ids.includes(p.id));
-  el.innerHTML = list.length ? `<div class="grid">${list.map(p => `<article class="card"><a class="media" href="/product/${esc(p.slug)}">${p.img ? `<img src="${esc(p.img)}" alt="${esc(p.name)}">` : `<span style="font:600 64px Georgia;color:#6b1f2a">${esc(p.name[0])}</span>`}</a><button class="wish on" data-wish="${p.id}" aria-label="Remove from wishlist">♥</button><div class="body"><h3><a href="/product/${esc(p.slug)}">${esc(p.name)}${p.size ? ' ' + esc(p.size) : ''}</a></h3><p class="tag">${esc(p.tagline)}</p><div class="foot"><span class="pr"><b class="price">${inr(p.price)}</b>${p.mrp > p.price ? ` <s class="mrp">${inr(p.mrp)}</s>` : ''}</span>${p.stock > 0 ? `<button class="btn sm add" data-id="${p.id}" data-n="${esc(p.name + (p.size ? ' ' + p.size : ''))}" data-p="${p.price}" data-m="${p.mrp || 0}" data-slug="${esc(p.slug)}" data-img="${esc(p.img || '')}">Add</button>` : '<span class="muted">Sold out</span>'}</div></div></article>`).join('')}</div>` : '<div class="empty"><p>Your wishlist is empty. Tap the heart on any fragrance to save it here.</p><a class="btn" href="/shop">Browse fragrances</a></div>';
+  el.innerHTML = list.length ? `<div class="grid">${list.map(p => `<article class="card"><a class="media" href="/product/${esc(p.slug)}">${p.img ? `<img src="${esc(pimg(p.img, 'sm'))}" alt="${esc(p.name)}">` : `<span style="font:600 64px Georgia;color:#6b1f2a">${esc(p.name[0])}</span>`}</a><button class="wish on" data-wish="${p.id}" aria-label="Remove from wishlist">♥</button><div class="body"><h3><a href="/product/${esc(p.slug)}">${esc(p.name)}${p.size ? ' ' + esc(p.size) : ''}</a></h3><p class="tag">${esc(p.tagline)}</p><div class="foot"><span class="pr"><b class="price">${inr(p.price)}</b>${p.mrp > p.price ? ` <s class="mrp">${inr(p.mrp)}</s>` : ''}</span>${p.stock > 0 ? `<button class="btn sm add" data-id="${p.id}" data-n="${esc(p.name + (p.size ? ' ' + p.size : ''))}" data-p="${p.price}" data-m="${p.mrp || 0}" data-slug="${esc(p.slug)}" data-img="${esc(p.img || '')}">Add</button>` : '<span class="muted">Sold out</span>'}</div></div></article>`).join('')}</div>` : '<div class="empty"><p>Your wishlist is empty. Tap the heart on any fragrance to save it here.</p><a class="btn" href="/shop">Browse fragrances</a></div>';
 }
 
 /* ---------- delivery details rules (same as the server) ---------- */
@@ -194,7 +196,7 @@ async function checkoutPage(el) {
 <p class="ship-note">${token() ? '' : `Want to track orders? <a href="/account?next=/checkout" style="text-decoration:underline">Sign in</a> (optional).`}</p></form>
 <aside class="box co-sum"><details id="cosum" open><summary><span>Order summary</span><b id="sumtot"></b></summary><div id="sum"></div><div class="cpn"><input id="cpn" placeholder="Coupon code" autocomplete="off" autocapitalize="characters" aria-label="Coupon code"><button class="btn ghost sm" id="capply" type="button">Apply</button></div>${C.cp ? `<button class="cphint" id="cphint" type="button" data-code="${esc(C.cp.code)}">Tap to use <b>${esc(C.cp.code)}</b> and save ${inr(C.cp.off)}</button>` : ''}<p class="msg" id="cmsg"></p></details></aside></div>`;
   if (window.matchMedia('(max-width:860px)').matches) $('#cosum').open = false; // on a phone the summary starts folded; the total is in the Place order button
-  const form = $('#cof'), walletUse = after => !(wal && wal.on && useW) ? 0 : Math.max(0, Math.min(wal.balance, Math.floor(after * wal.pct / 100), wal.maxOff ? Math.max(0, wal.maxOff - disc) : Infinity, after));
+  const form = $('#cof'), walletUse = after => !(wal && wal.on && useW) ? 0 : Math.max(0, Math.min(wal.balance, Math.floor(wal.balance * wal.pct / 100), wal.maxOff ? Math.max(0, wal.maxOff - disc) : Infinity, after));
   const totals = () => { const s = sum(getCart()), after = s - disc, w = walletUse(after), ship = after >= C.free ? 0 : C.fee, off = prepaidOff(after - w, (form.elements.method && form.elements.method.value) || 'cod'); return { s, ship, off, w, total: after - w - off + ship }; };
   const drawSum = () => {
     const c = getCart(); if (!c.length) { checkoutPage(el); return; }
@@ -219,7 +221,7 @@ async function checkoutPage(el) {
     const wb = $('#wbox');
     if (w.on && w.balance > 0) {
       const nextExp = (w.lots.filter(l => l.exp)[0] || {}).exp;
-      wb.innerHTML = `<label class="wallet-use"><input type="checkbox" id="usew" checked><span><b>Use Itraveda Wallet</b> · ${inr(w.balance)} available<small>Pays up to ${w.pct}% of your order${nextExp ? ` · some credit expires ${esc(nextExp.slice(0, 10))}` : ''}</small></span></label>`;
+      wb.innerHTML = `<label class="wallet-use"><input type="checkbox" id="usew" checked><span><b>Use Itraveda Wallet</b> · ${inr(w.balance)} available<small>You can use up to ${w.pct}% of your wallet balance on an order${nextExp ? ` · some credit expires ${esc(nextExp.slice(0, 10))}` : ''}</small></span></label>`;
       $('#usew').onchange = e => { useW = e.target.checked; drawSum(); };
     } else if (w.on && w.frozen) wb.innerHTML = '<p class="fld-hint">Your wallet is paused. Please contact us.</p>';
     if (w.newOffer && !$('#cpn').value) { const h = document.createElement('button'); h.type = 'button'; h.className = 'cphint'; h.innerHTML = `New here? Tap to use <b>${esc(w.newOffer.code)}</b> for ${w.newOffer.pct}% off your first order`; h.onclick = () => { $('#cpn').value = w.newOffer.code; applyCoupon(false); h.hidden = true; }; $('.cpn').after(h); }
@@ -423,7 +425,7 @@ const pp = $('[data-prepaid]'); if (pp && online() && saveText()) { $('span', pp
       all = all || []; const me = all.find(p => p.id === cur), seen = new Set([me && me.grp ? me.grp : 'id' + cur]), out = [];
       for (const id of before) { const p = all.find(x => x.id === id); if (!p) continue; const k = p.grp || 'id' + p.id; if (seen.has(k)) continue; seen.add(k); out.push(p); if (out.length === 4) break; }
       if (!out.length) return;
-      $('#recentgrid').innerHTML = out.map(p => `<article class="card"><a class="media" href="/product/${esc(p.slug)}" aria-label="${esc(p.name)}">${p.img ? `<img src="${esc(p.img)}" alt="${esc(p.name)}" width="400" height="400" loading="lazy" decoding="async">` : `<span style="font:600 64px Georgia;color:#6b1f2a">${esc((p.name || '?')[0])}</span>`}</a><div class="body"><h3><a href="/product/${esc(p.slug)}">${esc(p.name)}</a></h3><div class="foot"><span class="pr"><b class="price">${inr(p.price)}</b>${p.mrp > p.price ? ` <s class="mrp">${inr(p.mrp)}</s>` : ''}</span></div></div></article>`).join('');
+      $('#recentgrid').innerHTML = out.map(p => `<article class="card"><a class="media" href="/product/${esc(p.slug)}" aria-label="${esc(p.name)}">${p.img ? `<img src="${esc(pimg(p.img, 'sm'))}" alt="${esc(p.name)}" width="400" height="400" loading="lazy" decoding="async">` : `<span style="font:600 64px Georgia;color:#6b1f2a">${esc((p.name || '?')[0])}</span>`}</a><div class="body"><h3><a href="/product/${esc(p.slug)}">${esc(p.name)}</a></h3><div class="foot"><span class="pr"><b class="price">${inr(p.price)}</b>${p.mrp > p.price ? ` <s class="mrp">${inr(p.mrp)}</s>` : ''}</span></div></div></article>`).join('');
       rc.hidden = false;
     });
   }
