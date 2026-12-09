@@ -608,12 +608,12 @@ const pp = $('[data-prepaid]'); if (pp && online() && saveText()) { $('span', pp
     if (!moved && Math.abs(dx) > 5) { moved = true; hs.classList.add('dg'); }
     if (!moved) return;
     const dt = Math.max(1, e.timeStamp - lt); vx = .8 * vx + .2 * ((e.clientX - lx) / dt); lx = e.clientX; lt = e.timeStamp;
-    render(Math.max(-1.3, Math.min(1.3, dx / stepPx())));
+    render(Math.max(-1.4, Math.min(1.4, dx / (stepPx() * .75))));
   }, { passive: true });
   const release = e => {
     if (!down) return; down = false; if (!moved) return;
-    hs.classList.remove('dg'); const dx = e.clientX - sx, fast = Math.abs(vx) > .3 && Math.abs(dx) > 14;
-    if (e.type === 'pointerup' && (Math.abs(dx) > stepPx() * .16 || fast)) go(cur + (dx < 0 ? 1 : -1)); else render();
+    hs.classList.remove('dg'); const dx = e.clientX - sx, fast = Math.abs(vx) > .18 && Math.abs(dx) > 10;
+    if (e.type === 'pointerup' && (Math.abs(dx) > stepPx() * .09 || fast)) go(cur + (dx < 0 ? 1 : -1)); else render();
     setTimeout(() => { moved = false; }, 0);
   };
   addEventListener('pointerup', release); addEventListener('pointercancel', release);
@@ -626,10 +626,10 @@ const pp = $('[data-prepaid]'); if (pp && online() && saveText()) { $('span', pp
     hs.addEventListener('pointermove', e => { if (e.pointerType !== 'mouse' || down) return; const r = hs.getBoundingClientRect(); track.style.setProperty('--ty', (((e.clientX - r.left) / r.width - .5) * 8).toFixed(1) + 'deg'); track.style.setProperty('--tx', ((.5 - (e.clientY - r.top) / r.height) * 5).toFixed(1) + 'deg'); }, { passive: true });
     hs.addEventListener('pointerleave', () => { track.style.removeProperty('--tx'); track.style.removeProperty('--ty'); });
   }
-  const start = () => { clearInterval(timer); if (!calm) timer = setInterval(() => { if (!paused && !down && seen && !document.hidden) go(cur + 1); }, 7000); };
+  const start = () => { clearInterval(timer); if (!calm) timer = setInterval(() => { if (!paused && !down && seen && !document.hidden) go(cur + 1); }, 4800); };
   ['mouseenter', 'focusin', 'touchstart'].forEach(ev => hs.addEventListener(ev, () => { paused = true; }, { passive: true }));
   ['mouseleave', 'focusout'].forEach(ev => hs.addEventListener(ev, () => { paused = false; }));
-  hs.addEventListener('touchend', () => { setTimeout(() => { paused = false; }, 8000); }, { passive: true });
+  hs.addEventListener('touchend', () => { setTimeout(() => { paused = false; }, 6000); }, { passive: true });
   if ('IntersectionObserver' in window) new IntersectionObserver(es => { seen = es[0].isIntersecting; }).observe(hs);
   start();
 })();
