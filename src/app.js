@@ -591,3 +591,28 @@ const pp = $('[data-prepaid]'); if (pp && online() && saveText()) { $('span', pp
     ['pointerup', 'pointercancel', 'lostpointercapture'].forEach(n => cv.addEventListener(n, e => { if (drag !== e.pointerId) return; drag = null; cv.classList.remove('dg'); v = Math.max(-.12, Math.min(.12, v)); start(); }));
   }
 }
+
+/* ---------- home: hero card slider ---------- */
+(() => {
+  const $ = (s, r = document) => r.querySelector(s), $$ = (s, r = document) => [...r.querySelectorAll(s)];
+  const hs = $('[data-hs]'), track = hs && $('.hs-track', hs), cards = track ? $$('.hs-card', track) : [], dots = hs ? $$('.hs-dot', hs) : [];
+  if (hs && cards.length > 1) {
+    const prev = $('.hs-nav.prev', hs), next = $('.hs-nav.next', hs);
+    const calm = document.documentElement.classList.contains('calm') || matchMedia('(prefers-reduced-motion:reduce)').matches;
+    let cur = 0, timer = 0, paused = false, raf = 0, seen = true;
+    const nearest = () => { const mid = track.scrollLeft + track.clientWidth / 2; let b = 0, d = 1e9; cards.forEach((c, i) => { const x = Math.abs(c.offsetLeft + c.offsetWidth / 2 - mid); if (x < d) { d = x; b = i; } }); return b; };
+    const mark = i => { cur = i; cards.forEach((c, k) => c.classList.toggle('on', k === i)); dots.forEach((d, k) => d.classList.toggle('on', k === i)); };
+    const go = i => { i = (i + cards.length) % cards.length; const c = cards[i]; track.scrollTo({ left: c.offsetLeft + c.offsetWidth / 2 - track.clientWidth / 2, behavior: calm ? 'auto' : 'smooth' }); mark(i); };
+    track.addEventListener('scroll', () => { if (raf) return; raf = requestAnimationFrame(() => { raf = 0; const i = nearest(); if (i !== cur) mark(i); }); }, { passive: true });
+    if (prev) { prev.hidden = false; prev.addEventListener('click', () => go(cur - 1)); }
+    if (next) { next.hidden = false; next.addEventListener('click', () => go(cur + 1)); }
+    dots.forEach((d, i) => d.addEventListener('click', () => go(i)));
+    track.addEventListener('keydown', e => { if (e.key === 'ArrowRight') { e.preventDefault(); go(cur + 1); } else if (e.key === 'ArrowLeft') { e.preventDefault(); go(cur - 1); } });
+    const start = () => { clearInterval(timer); if (!calm) timer = setInterval(() => { if (!paused && seen && !document.hidden) go(cur + 1); }, 4500); };
+    ['mouseenter', 'focusin', 'touchstart', 'pointerdown'].forEach(ev => hs.addEventListener(ev, () => { paused = true; }, { passive: true }));
+    ['mouseleave', 'focusout'].forEach(ev => hs.addEventListener(ev, () => { paused = false; }));
+    hs.addEventListener('touchend', () => { setTimeout(() => { paused = false; }, 6000); }, { passive: true });
+    if ('IntersectionObserver' in window) new IntersectionObserver(es => { seen = es[0].isIntersecting; }).observe(hs);
+    addEventListener('resize', () => go(cur)); setTimeout(() => go(0), 0); start();
+  }
+})();
