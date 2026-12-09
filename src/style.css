@@ -352,3 +352,17 @@ img{image-rendering:auto}
 @media(prefers-reduced-motion:reduce){.hs-track{scroll-behavior:auto}.js .hs-card{transition:none}}
 .hs-track{-webkit-mask-image:linear-gradient(90deg,transparent,#000 12%,#000 88%,transparent);mask-image:linear-gradient(90deg,transparent,#000 12%,#000 88%,transparent)}
 .hero-in>*{min-width:0}.hs{min-width:0;overflow:hidden}
+
+/* ===== v43: hero 3D coverflow (class .cf is added by app.js; without JS the plain scrolling row above is used) ===== */
+.hs.cf{overflow:visible;perspective:1300px;touch-action:pan-y;user-select:none;-webkit-user-select:none;padding-top:14px}
+.hs.cf::before{content:'';position:absolute;left:-6%;right:-6%;top:6%;bottom:16%;background:radial-gradient(closest-side,rgba(233,211,160,.22),rgba(233,211,160,0));pointer-events:none;z-index:0}
+.hs.cf .hs-track{display:grid;overflow:visible;scroll-snap-type:none;padding:0 0 6px;gap:0;position:relative;z-index:1;-webkit-mask-image:none;mask-image:none;transform-style:preserve-3d;transform:rotateX(var(--tx,0deg)) rotateY(var(--ty,0deg));transition:transform .5s cubic-bezier(.2,.7,.2,1)}
+.hs.cf .hs-track::after{content:'';position:absolute;left:12%;right:12%;bottom:-8px;height:28px;background:radial-gradient(50% 50% at 50% 50%,#000a,#0000);pointer-events:none;z-index:-1}
+.js .hs.cf .hs-card{grid-area:1/1;justify-self:center;width:var(--cw);flex:none;--dx:calc(var(--cw)*.64);opacity:calc(1 - var(--ao,0)*.3);z-index:calc(10 - var(--ao,0));transform:translateX(calc(var(--o,0)*var(--dx))) translateZ(calc(var(--ao,0)*-120px)) rotateY(calc(var(--o,0)*-36deg)) scale(calc(1 - var(--ao,0)*.04));transition:transform .7s cubic-bezier(.22,.8,.2,1),opacity .6s;backface-visibility:hidden;cursor:pointer}
+.js .hs.cf .hs-card.on{box-shadow:0 30px 60px -22px #000c,0 0 0 5px rgba(233,211,160,.16);cursor:default}
+.js .hs.cf .hs-card:not(.on)::after{content:'';position:absolute;inset:0;background:linear-gradient(90deg,#2a0a1066,#2a0a1033);pointer-events:none}
+.js .hs.cf .hs-card.far{opacity:0;pointer-events:none}
+.hs.cf .hs-img img{-webkit-user-drag:none;pointer-events:none}
+@media(min-width:761px){.hs.cf .hs-nav.prev{left:-18px}.hs.cf .hs-nav.next{right:-18px}.hs.cf .hs-nav{z-index:20}.hs.cf{max-width:560px}}
+@media(max-width:760px){.js .hs.cf .hs-card{--dx:calc(var(--cw)*.56);transform:translateX(calc(var(--o,0)*var(--dx))) translateZ(calc(var(--ao,0)*-90px)) rotateY(calc(var(--o,0)*-30deg)) scale(calc(1 - var(--ao,0)*.05))}.hs.cf .hs-dots{margin-top:2px}}
+@media(prefers-reduced-motion:reduce){.hs.cf .hs-track,.js .hs.cf .hs-card{transition:none}}

@@ -592,27 +592,43 @@ const pp = $('[data-prepaid]'); if (pp && online() && saveText()) { $('span', pp
   }
 }
 
-/* ---------- home: hero card slider ---------- */
+/* ---------- home: hero 3D card slider (coverflow) ---------- */
 (() => {
   const $ = (s, r = document) => r.querySelector(s), $$ = (s, r = document) => [...r.querySelectorAll(s)];
   const hs = $('[data-hs]'), track = hs && $('.hs-track', hs), cards = track ? $$('.hs-card', track) : [], dots = hs ? $$('.hs-dot', hs) : [];
-  if (hs && cards.length > 1) {
-    const prev = $('.hs-nav.prev', hs), next = $('.hs-nav.next', hs);
-    const calm = document.documentElement.classList.contains('calm') || matchMedia('(prefers-reduced-motion:reduce)').matches;
-    let cur = 0, timer = 0, paused = false, raf = 0, seen = true;
-    const nearest = () => { const mid = track.scrollLeft + track.clientWidth / 2; let b = 0, d = 1e9; cards.forEach((c, i) => { const x = Math.abs(c.offsetLeft + c.offsetWidth / 2 - mid); if (x < d) { d = x; b = i; } }); return b; };
-    const mark = i => { cur = i; cards.forEach((c, k) => c.classList.toggle('on', k === i)); dots.forEach((d, k) => d.classList.toggle('on', k === i)); };
-    const go = i => { i = (i + cards.length) % cards.length; const c = cards[i]; track.scrollTo({ left: c.offsetLeft + c.offsetWidth / 2 - track.clientWidth / 2, behavior: calm ? 'auto' : 'smooth' }); mark(i); };
-    track.addEventListener('scroll', () => { if (raf) return; raf = requestAnimationFrame(() => { raf = 0; const i = nearest(); if (i !== cur) mark(i); }); }, { passive: true });
-    if (prev) { prev.hidden = false; prev.addEventListener('click', () => go(cur - 1)); }
-    if (next) { next.hidden = false; next.addEventListener('click', () => go(cur + 1)); }
-    dots.forEach((d, i) => d.addEventListener('click', () => go(i)));
-    track.addEventListener('keydown', e => { if (e.key === 'ArrowRight') { e.preventDefault(); go(cur + 1); } else if (e.key === 'ArrowLeft') { e.preventDefault(); go(cur - 1); } });
-    const start = () => { clearInterval(timer); if (!calm) timer = setInterval(() => { if (!paused && seen && !document.hidden) go(cur + 1); }, 4500); };
-    ['mouseenter', 'focusin', 'touchstart', 'pointerdown'].forEach(ev => hs.addEventListener(ev, () => { paused = true; }, { passive: true }));
-    ['mouseleave', 'focusout'].forEach(ev => hs.addEventListener(ev, () => { paused = false; }));
-    hs.addEventListener('touchend', () => { setTimeout(() => { paused = false; }, 6000); }, { passive: true });
-    if ('IntersectionObserver' in window) new IntersectionObserver(es => { seen = es[0].isIntersecting; }).observe(hs);
-    addEventListener('resize', () => go(cur)); setTimeout(() => go(0), 0); start();
+  if (!hs || cards.length < 2) return;
+  const n = cards.length, prev = $('.hs-nav.prev', hs), next = $('.hs-nav.next', hs);
+  const calm = document.documentElement.classList.contains('calm') || matchMedia('(prefers-reduced-motion:reduce)').matches;
+  let cur = 0, timer = 0, paused = false, seen = true, sx = 0, down = false, moved = false;
+  const off = i => { let d = (((i - cur) % n) + n) % n; if (d > n / 2) d -= n; return d; };
+  const render = () => {
+    cards.forEach((c, i) => { const o = off(i), a = Math.abs(o); c.style.setProperty('--o', o); c.style.setProperty('--ao', Math.min(a, 3)); c.classList.toggle('on', o === 0); c.classList.toggle('far', a > 1); c.tabIndex = o === 0 ? 0 : -1; c.setAttribute('aria-hidden', a > 1 ? 'true' : 'false'); c.draggable = false; });
+    dots.forEach((d, k) => d.classList.toggle('on', k === cur));
+  };
+  const go = i => { cur = ((i % n) + n) % n; render(); };
+  hs.classList.add('cf'); render();
+  if (prev) { prev.hidden = false; prev.addEventListener('click', () => go(cur - 1)); }
+  if (next) { next.hidden = false; next.addEventListener('click', () => go(cur + 1)); }
+  dots.forEach((d, i) => d.addEventListener('click', () => go(i)));
+  hs.addEventListener('keydown', e => { if (e.key === 'ArrowRight') { e.preventDefault(); go(cur + 1); } else if (e.key === 'ArrowLeft') { e.preventDefault(); go(cur - 1); } });
+  // swipe or drag; a tap on a side card brings it to the middle, a tap on the middle card opens it
+  track.addEventListener('pointerdown', e => { down = true; moved = false; sx = e.clientX; });
+  addEventListener('pointermove', e => { if (down && Math.abs(e.clientX - sx) > 8) moved = true; }, { passive: true });
+  addEventListener('pointerup', e => { if (!down) return; down = false; const dx = e.clientX - sx; if (moved && Math.abs(dx) > 40) go(cur + (dx < 0 ? 1 : -1)); });
+  addEventListener('pointercancel', () => { down = false; });
+  track.addEventListener('click', e => {
+    if (moved) { e.preventDefault(); moved = false; return; }
+    const c = e.target.closest('.hs-card'); if (c && !c.classList.contains('on')) { e.preventDefault(); go(cards.indexOf(c)); }
+  }, true);
+  // small 3D tilt that follows the mouse (desktop only)
+  if (!calm) {
+    hs.addEventListener('pointermove', e => { if (e.pointerType !== 'mouse') return; const r = hs.getBoundingClientRect(); track.style.setProperty('--ty', (((e.clientX - r.left) / r.width - .5) * 9).toFixed(1) + 'deg'); track.style.setProperty('--tx', ((.5 - (e.clientY - r.top) / r.height) * 6).toFixed(1) + 'deg'); }, { passive: true });
+    hs.addEventListener('pointerleave', () => { track.style.removeProperty('--tx'); track.style.removeProperty('--ty'); });
   }
+  const start = () => { clearInterval(timer); if (!calm) timer = setInterval(() => { if (!paused && seen && !document.hidden) go(cur + 1); }, 4500); };
+  ['mouseenter', 'focusin', 'touchstart'].forEach(ev => hs.addEventListener(ev, () => { paused = true; }, { passive: true }));
+  ['mouseleave', 'focusout'].forEach(ev => hs.addEventListener(ev, () => { paused = false; }));
+  hs.addEventListener('touchend', () => { setTimeout(() => { paused = false; }, 6000); }, { passive: true });
+  if ('IntersectionObserver' in window) new IntersectionObserver(es => { seen = es[0].isIntersecting; }).observe(hs);
+  start();
 })();
