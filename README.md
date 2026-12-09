@@ -1,4 +1,85 @@
-# Latest update: Premium upgrade, Phase 1 (v33)
+# Latest update: Audit and polish (v41)
+
+No database change. Run `npm i --no-save esbuild`, `node build.mjs`, commit and push. Version is now `?v=33` (photos download once more).
+
+- **Broken product photos fixed.** The 360 px (`-xs`) and 800 px (`-md`) copies of the product photos were missing from the zip, so many cards and product pages showed empty image boxes. All 430 are now included (215 of each). `.gitattributes` no longer excludes them, so future zips carry them.
+- **Phones: sideways wobble fixed** on Home (hero arc stuck out 5 px) and on product pages (photo strip pushed the page 50 px wider).
+- **Phones: product photo is no longer cropped.** It is now a full square instead of a wide strip that cut off the bottle.
+- **Phones: product rows** on Home start with a proper 16 px margin instead of snapping flush to the screen edge.
+- **Smoother animation.** The collections fan now reads positions before moving cards (no feedback jitter), is gentler, and is switched off on wide screens where every card is visible, so text is sharp. Gentle zoom on card photos on hover, press feedback on buttons, no permanent GPU layers on cards.
+- Nothing changed in checkout, cart, payment, wallet, orders, mail, invoices or SEO data.
+- Still to do by you: Jalaj has no photo yet (shows the placeholder bottle).
+
+# Latest update: Spin on four more attars (v40)
+
+No database change. Run `npm i --no-save esbuild`, `node build.mjs`, commit and push. Version is now `?v=32`.
+
+- **Spin added for Vasundhara, Pramodvan, Khas and Chameli** (all sizes of each). New files in `public/products/`: `GROUP-cut.webp` and `GROUP-label.webp` for each, made from the 6 ml crown-cap photo on white. One line each in the `WRAP` list in `functions/product/[slug].js`.
+- The new cut-outs are also used by the home hero arc if you ever tick one of these as Hero.
+- **When you add more images, prepare them the same way as these, so everything lines up:** cut-out = bottle only on a transparent background, WebP, 900 px tall, tightly cropped to the bottle (no gift box, stand or shadow), named `GROUP-cut.webp`; label = the front label of that cut-out unwrapped flat, named `GROUP-label.webp`; and the `WRAP` numbers (centre x, radius, label top y, label bottom y) must be measured on that same cut-out. If an image is cropped or sized differently, the arc, the Spin and the label will sit off. Send me the photo and I will make all three the same way.
+- Not done on purpose: Kumkum, Taruni, Shrikhand, Gandharaja (3 ml and 6 ml photos are on a wooden stand, not white, so a clean cut-out is not possible without a new photo), Saurabhya, Chirantan, Chirantana, Suvaas (photos show the bottle beside a gift box). Send a clean photo of the bottle on white and I will add them the same way.
+
+# Earlier update: Premium upgrade, Phase 4 (v39), glass-wrap Spin
+
+No database change. Run `npm i --no-save esbuild`, `node build.mjs`, commit and push. Version is now `?v=31`.
+
+**What is new**
+- **Spin button on the product page** (small round button at the bottom left of the main photo) for Bela and Makarand. It swaps the photo for the cut-out bottle with its label wrapped round the glass on a canvas. It turns slowly by itself; drag it left or right to turn it by hand (it keeps a little momentum). Press Photo, Esc or a thumbnail to go back. Vertical swipes still scroll the page on phones.
+- With reduced motion, Data Saver or 2G it does not turn by itself, but dragging still works.
+- Cost: about 2 KB of script, plus the two label files and the cut-out, which load only when Spin is pressed. Nothing else changes for visitors who do not press it.
+- Perfumes (flat bottles) do not get Spin on purpose: a label wrapped round a square bottle would look wrong.
+
+**How to add Spin to another round bottle**
+1. It needs `public/products/GROUP-cut.webp` (already used by the hero arc) and `public/products/GROUP-label.webp` (the flat label: the front label of the cut-out unwrapped, like `bela-label.webp`).
+2. Add one line in `functions/product/[slug].js`, in the `WRAP` list at the top: `group: [bottle centre x, bottle radius, label top y, label bottom y]`, measured in pixels on the cut-out photo. Send me the cut-out and I will make both for you.
+- Nothing changed in checkout, cart, payment, wallet, orders, mail, invoices or SEO data.
+
+**Phases**: 1 (v33) cards, flip, look; 2 (v34) product page flip, menu; 3 (v35 to v38) hero arc, scroll motion, deck; **4 (this update) glass-wrap Spin.**
+
+# Latest update: Phase 3 fix (v36)
+
+No database change. Run `npm i --no-save esbuild`, `node build.mjs`, commit and push. Version is now `?v=30` (photos download once more).
+
+- **Phone home screen.** The hero arc is shorter on phones, so the headline and the "Shop all fragrances" button show on the first screen (also on small 640 px-tall phones; there the reason line under the arc is hidden to save room).
+- **Makarand cut-out fixed.** It had the wooden gift box in it; now only the bottle stands on the arc.
+- **Beyond Aura cut-out fixed.** The red gift box beside the bottle is removed; only the bottle is left.
+- **Kashmiri Oudh cut-out cleaned.** The blurry reflection of the wooden stand at the bottom of the bottle is mostly gone. A clean full-bottle photo on white would still give the best result.
+
+# Latest update: Premium upgrade, Phase 3 (v35)
+
+No database change. Run `npm i --no-save esbuild`, `node build.mjs`, commit and push. Version is now `?v=27`.
+
+**What is new**
+- **Home hero arc.** The single hero photo is replaced by an arc of your hero products: the first hero stands upright in the centre (Kashmiri Oudh), the next ones lean on the right and left. Under the arc: the centre product's name, its reason line and "From price · Shop now". Every bottle is a link to its product page.
+- **Who is a hero.** Admin -> Products -> edit -> Look: tick Hero, set Hero order (1 = centre) and write the reason line. Up to 4 are shown (a 5th is ignored). Until any product is ticked, the site uses a default list (Kashmiri Oudh, Makarand, Bela, Black Oudh).
+- **Scroll motion.** When you scroll, the arc rolls along its curve with inertia (faster scroll = more roll, with a little depth blur) and settles back. Off for reduced motion, Data Saver and 2G; the arc is then still, and still looks right.
+- **Cut-out photos.** A hero stands free on the maroon when the file `public/products/GROUP-cut.webp` exists (GROUP is the product group, for example `kashmiri-oudh-cut.webp`). Without that file the hero sits on a paper tile, so nothing breaks. This zip has cut-outs for kashmiri-oudh, makarand, bela, black-oudh and beyond-aura. To add more: remove the background (remove.bg or similar), save as WebP about 900 px tall with a transparent background, and name it GROUP-cut.webp. No code change is needed.
+- **Collections deck.** "Shop by collection" is now a row of cards that fan out like a deck: the card in the middle faces you, the others turn away and sit a little further back. On phones it swipes; on wide screens all cards show. Without JavaScript or with reduced motion it is a plain swipe row.
+- Nothing changed in checkout, cart, payment, wallet, orders, mail, invoices or SEO data.
+
+**Phases**
+1. Phase 1 (v33): table, Admin Look box, paper cards, card flip, colour glow, page transitions.
+2. Phase 2 (v34): product page Flip and drag-to-tilt, full-screen mobile menu.
+3. **Phase 3 (this update):** hero arc with cut-outs, scroll motion, collections deck.
+4. Phase 4 (optional): canvas glass-wrap effect for labels.
+
+# Earlier update: Premium upgrade, Phase 2 (v34)
+
+No database change this time. Run `npm i --no-save esbuild`, `node build.mjs` (rebuilds `public/app.js` and `public/style.css`), commit and push. Version is now `?v=26` (`lib/util.js` and `public/*.html`; this also refreshes cached product photos once).
+
+**What is new**
+- **Product page: Flip button.** A "Flip" button on the main photo turns it over: the reason line you wrote in Admin (Look), scent, all notes, when to wear and the sizes. Without notes it shows the tagline and a short description. Esc, the button (now "Photo") or choosing a thumbnail turns it back.
+- **Drag to tilt.** Touch the photo (or drag with the mouse) and it leans toward your finger with a moving glare; let go and it settles back. Up and down swipes still scroll the page. Mouse hover tilt from Phase 1 also works on the big photo. Off for reduced motion, Data Saver and 2G.
+- **Full-screen menu** (phones and tablets) replaces the small dropdown: big serif links with Hindi names, Our Story / Wishlist / My Account / Contact, and Search and Cart buttons (the header is hidden behind the menu). Close with the X, Esc or any link. Tab stays inside the menu, the page behind does not scroll, and it closes by itself if the screen becomes wide.
+- Nothing changed in checkout, cart, payment, wallet, orders, mail, invoices or SEO data.
+
+**Phases**
+1. Phase 1 (v33): database table, Admin Look box, paper cards, flip and tilt on cards, colour glow, page transitions.
+2. **Phase 2 (this update):** product page Flip and drag-to-tilt, full-screen mobile menu.
+3. Phase 3: hero cut-out photos, home hero arc with Kashmiri Oudh in the centre, scroll-speed motion, collections as a deck.
+4. Phase 4 (optional): canvas glass-wrap effect for labels.
+
+# Earlier update: Premium upgrade, Phase 1 (v33)
 
 Run `npx wrangler d1 execute itraveda-db --remote --file=itraveda_all.sql` once (safe to run again). It only adds one new table, `product_look`. If you forget, the site still works with the default maroon colour; Admin just cannot keep the Look box until the table exists.
 Then `npm i --no-save esbuild`, `node build.mjs` (rebuilds `public/app.js` and `public/style.css`), commit and push. Version is now `?v=25`.

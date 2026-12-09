@@ -66,7 +66,7 @@ function addToCart(d, qty = 1) {
   fb('AddToCart', { content_ids: [String(d.id)], content_name: d.n, content_type: 'product', value: +d.p * qty, currency: 'INR' });
   window.gtag && gtag('event', 'add_to_cart', { currency: 'INR', value: +d.p * qty, items: [{ item_id: d.id, item_name: d.n, price: +d.p, quantity: qty }] });
 }
-const AV = (document.currentScript && new URL(document.currentScript.src).searchParams.get('v')) || '25';
+const AV = (document.currentScript && new URL(document.currentScript.src).searchParams.get('v')) || '27';
 const pimg = (u, k = '') => { u = String(u || ''); const m = /^\/products\/([\w.-]+?)(?:-(?:sm|th))?\.(?:webp|jpg)$/.exec(u); if (m) return `/products/${m[1]}${k ? '-' + k : ''}.webp?v=${AV}`; const n = /^\/img\/(p-[a-f0-9-]{36})(?:-(?:sm|th))?\.(webp|jpg)$/.exec(u); return n ? `/img/${n[1]}${k ? '-' + k : ''}.${n[2]}` : u; };
 const thumb = i => i.img ? `<img src="${esc(pimg(i.img, 'th'))}" alt="" loading="lazy">` : `<span style="font:600 26px Georgia;color:#6b1f2a">${esc((i.n || '?')[0])}</span>`;
 
@@ -75,10 +75,10 @@ document.body.insertAdjacentHTML('beforeend', `<div class="scrim" data-close></d
 <aside class="drawer" id="drawer" aria-label="Shopping cart" aria-hidden="true"><header><h3>Your cart</h3><button class="x" data-close aria-label="Close cart">✕</button></header><div class="dbody" id="dbody"></div><div class="dfoot" id="dfoot"></div></aside>
 <div class="sbox" id="sbox" role="dialog" aria-label="Search"><div class="wrap narrow"><input id="sq" type="search" placeholder="Search attars and perfumes" aria-label="Search" autocomplete="off"><div class="sres" id="sres"></div></div></div><div class="toast" role="status"></div>`);
 const scrim = $('.scrim');
-function closeAll() { $('#drawer').classList.remove('open'); $('#drawer').setAttribute('aria-hidden', 'true'); $('#sbox').classList.remove('open'); scrim.classList.remove('open'); $('#mnav')?.classList.remove('open'); $('.menu-btn')?.setAttribute('aria-expanded', 'false'); document.body.style.overflow = ''; }
+function closeAll() { const mo = $('#mnav')?.classList.contains('open'); $('#drawer').classList.remove('open'); $('#drawer').setAttribute('aria-hidden', 'true'); $('#sbox').classList.remove('open'); scrim.classList.remove('open'); $('#mnav')?.classList.remove('open'); $('.menu-btn')?.setAttribute('aria-expanded', 'false'); document.body.style.overflow = ''; if (mo && $('#mnav').contains(document.activeElement)) $('.menu-btn')?.focus(); }
 function openPanel(which) {
   closeAll();
-  if (which === 'menu') { const m = $('#mnav'); m.classList.add('open'); $('.menu-btn').setAttribute('aria-expanded', 'true'); return; }
+  if (which === 'menu') { const m = $('#mnav'); m.classList.add('open'); $('.menu-btn').setAttribute('aria-expanded', 'true'); document.body.style.overflow = 'hidden'; setTimeout(() => $('.mn-top .icon-btn', m)?.focus(), 60); return; }
   const el = which === 'cart' ? $('#drawer') : $('#sbox');
   el.classList.add('open'); scrim.classList.add('open'); document.body.style.overflow = 'hidden';
   if (which === 'cart') { drawBody(); el.setAttribute('aria-hidden', 'false'); }
@@ -101,7 +101,7 @@ document.addEventListener('click', e => {
   const t = e.target;
   const cc = t.closest('[data-copy]');
   if (cc) { const code = cc.dataset.copy, done = () => { toast('Code ' + code + ' copied'); const o = cc.textContent; cc.textContent = 'Copied ✓'; setTimeout(() => cc.textContent = o, 1600); }; (navigator.clipboard ? navigator.clipboard.writeText(code).then(done, done) : done()); return; }
-  if ($('#mnav')?.classList.contains('open') && (t.closest('#mnav a') || !t.closest('.site-header'))) closeAll();
+  if ($('#mnav')?.classList.contains('open') && (t.closest('#mnav a') || !t.closest('.site-header, #mnav'))) closeAll();
   const o = t.closest('[data-open]'); if (o) { e.preventDefault(); const was = o.dataset.open === 'menu' && $('#mnav').classList.contains('open'); was ? closeAll() : openPanel(o.dataset.open); return; }
   if (t.closest('[data-close]')) return closeAll();
   const a = t.closest('[data-act]');
@@ -119,17 +119,25 @@ document.addEventListener('click', e => {
   if (w) { e.preventDefault(); const l = store.get('itr_wish', []), id = +w.dataset.wish, k = l.indexOf(id); k < 0 ? l.push(id) : l.splice(k, 1); store.set('itr_wish', l); counts(); toast(k < 0 ? 'Saved to wishlist' : 'Removed from wishlist'); if ($('#wishlist')) wishPage($('#wishlist')); }
 });
 document.addEventListener('keydown', e => { if (e.key === 'Escape') closeAll(); });
+{ // keep Tab inside the open menu, and close it if the screen becomes wide
+  document.addEventListener('keydown', e => {
+    const m = $('#mnav'); if (e.key !== 'Tab' || !m || !m.classList.contains('open')) return;
+    const f = $$('a[href],button', m), a = f[0], z = f[f.length - 1];
+    if (e.shiftKey && document.activeElement === a) { e.preventDefault(); z.focus(); } else if (!e.shiftKey && document.activeElement === z) { e.preventDefault(); a.focus(); }
+  });
+  matchMedia('(min-width:981px)').addEventListener('change', e => { if (e.matches) closeAll(); });
+}
 
 /* ---------- product cards: flip (button) and tilt + glare (mouse only) ---------- */
 {
   const cn = navigator.connection, calm = matchMedia('(prefers-reduced-motion:reduce)').matches || !!(cn && (cn.saveData || /2g/.test(cn.effectiveType || '')));
   if (calm) document.documentElement.classList.add('calm');
   const fine = !calm && matchMedia('(hover:hover) and (pointer:fine)').matches;
-  let open = null, hot = null, raf = 0;
+  let open = null, hot = null, raf = 0, drag = null;
   const rest = f => { f.classList.remove('tl'); ['--rx', '--ry'].forEach(k => f.style.removeProperty(k)); };
   const flip = (f, on) => {
     rest(f); if (hot === f) hot = null; f.classList.toggle('on', on);
-    const b = $('.fbtn', f); b.setAttribute('aria-expanded', on); b.setAttribute('aria-label', on ? 'Show photo' : 'Show notes and sizes');
+    const b = $('.fbtn', f); b.setAttribute('aria-expanded', on); b.setAttribute('aria-label', on ? 'Show photo' : 'Show notes and sizes'); const lb = $('span', b); if (lb) lb.textContent = on ? 'Photo' : 'Flip';
     if (on) open = f; else if (open === f) open = null;
   };
   document.addEventListener('click', e => {
@@ -142,6 +150,7 @@ document.addEventListener('keydown', e => { if (e.key === 'Escape') closeAll(); 
   document.addEventListener('keydown', e => { if (e.key === 'Escape' && open) { const f = open; flip(f, false); $('.fbtn', f).focus(); } });
   if (fine) {
     document.addEventListener('pointermove', e => {
+      if (drag) return;
       const f = e.pointerType === 'mouse' && e.target.closest ? e.target.closest('.flip') : null;
       if (hot && hot !== f) { rest(hot); hot = null; }
       if (!f || f.classList.contains('on')) return;
@@ -154,6 +163,62 @@ document.addEventListener('keydown', e => { if (e.key === 'Escape') closeAll(); 
       });
     }, { passive: true });
     document.addEventListener('pointerout', e => { if (!e.relatedTarget && hot) { rest(hot); hot = null; } });
+  }
+  // Product page: drag the photo (finger or mouse) and it tilts toward the pointer; let go and it settles back. Vertical swipes still scroll the page.
+  const pf = !calm && $('.pdp-flip'), pface = pf && $('.ff', pf);
+  if (pface) {
+    const tilt = e => {
+      const r = pf.getBoundingClientRect(), px = Math.min(1, Math.max(0, (e.clientX - r.left) / r.width)), py = Math.min(1, Math.max(0, (e.clientY - r.top) / r.height)), st = pf.style;
+      pf.classList.add('tl'); st.setProperty('--ry', ((px - .5) * 44).toFixed(1) + 'deg'); st.setProperty('--rx', ((.5 - py) * 26).toFixed(1) + 'deg'); st.setProperty('--gx', (px * 100).toFixed(0) + '%'); st.setProperty('--gy', (py * 100).toFixed(0) + '%');
+    };
+    const end = e => { if (!drag || (e && e.pointerId !== drag)) return; drag = null; pf.classList.remove('dg'); rest(pf); };
+    pface.addEventListener('pointerdown', e => {
+      if (e.button || pf.classList.contains('on')) return;
+      drag = e.pointerId; pf.classList.add('dg'); try { pface.setPointerCapture(e.pointerId); } catch { /* ok */ } tilt(e);
+    });
+    pface.addEventListener('pointermove', e => { if (drag === e.pointerId) tilt(e); });
+    ['pointerup', 'pointercancel', 'lostpointercapture'].forEach(n => pface.addEventListener(n, end));
+  }
+}
+
+/* ---------- home: hero arc rolls with scroll speed, collections fan like a deck ---------- */
+{
+  const calm = document.documentElement.classList.contains('calm');
+  const arc = $('[data-arc]'), items = arc ? $$('.arc-i', arc) : [];
+  if (arc && !calm && items.length) {
+    const base = items.map(i => +i.dataset.a);
+    let off = 0, v = 0, last = scrollY, raf = 0, seen = true;
+    const put = () => items.forEach((el, i) => {
+      const a = base[i] + off, t = a * Math.PI / 180, st = el.style, k = Math.min(1, Math.abs(a) / 30);
+      st.setProperty('--x', (Math.sin(t) * 140).toFixed(1)); st.setProperty('--y', ((1 - Math.cos(t)) * 140).toFixed(1)); st.setProperty('--r', a.toFixed(1));
+      st.setProperty('--s', (1 - Math.abs(a) / 110).toFixed(3)); st.setProperty('--z', Math.round(Math.cos(t) * 100)); st.setProperty('--b', (Math.min(2.5, Math.abs(v) * .35) * k).toFixed(2));
+    });
+    const tick = () => {
+      raf = 0; v *= .86; off = Math.max(-30, Math.min(30, (off + v) * .94));
+      if (Math.abs(off) < .05 && Math.abs(v) < .05) { off = v = 0; put(); return; }
+      put(); raf = requestAnimationFrame(tick);
+    };
+    addEventListener('scroll', () => { const d = scrollY - last; last = scrollY; if (!seen) return; v = Math.max(-9, Math.min(9, v + d * .1)); if (!raf) raf = requestAnimationFrame(tick); }, { passive: true });
+    if ('IntersectionObserver' in window) new IntersectionObserver(es => { seen = es[0].isIntersecting; }).observe(arc);
+  }
+  const deck = $('[data-deck]'), tiles = deck ? $$('.tile', deck) : [];
+  if (deck && !calm && tiles.length) {
+    let raf = 0;
+    const wideMq = matchMedia('(min-width:1100px)');
+    const fan = () => {
+      raf = 0;
+      if (wideMq.matches) { tiles.forEach(t => { t.style.transform = ''; t.style.zIndex = ''; }); deck.classList.remove('fan'); return; }
+      deck.classList.add('fan');
+      // read first (untransformed geometry, so the fan cannot feed back into itself), then write
+      const mid = deck.scrollLeft + deck.clientWidth / 2;
+      const ds = tiles.map(t => Math.max(-2.5, Math.min(2.5, (t.offsetLeft + t.offsetWidth / 2 - mid) / t.offsetWidth)));
+      tiles.forEach((t, i) => {
+        const d = ds[i], m = Math.abs(d);
+        t.style.transform = `rotateY(${(-d * 12).toFixed(1)}deg) translateZ(${(-m * 40).toFixed(0)}px) scale(${(1 - m * .04).toFixed(3)})`; t.style.zIndex = 10 - Math.round(m * 2);
+      });
+    };
+    const q = () => { if (!raf) raf = requestAnimationFrame(fan); };
+    deck.addEventListener('scroll', q, { passive: true }); addEventListener('resize', q); fan();
   }
 }
 
@@ -480,3 +545,49 @@ const pp = $('[data-prepaid]'); if (pp && online() && saveText()) { $('span', pp
   };
   document.addEventListener('mouseover', pf, { passive: true }); document.addEventListener('touchstart', pf, { passive: true });
 })();
+
+
+/* ---------- product page: Spin turns the bottle. The flat label is wrapped round the bottle on a canvas (glass-wrap). ---------- */
+{
+  const $ = (s, r = document) => r.querySelector(s);
+  const f = $('.pdp-flip'), cv = f && $('.wrapc', f), bt = f && $('.wbtn', f);
+  if (cv && bt) {
+    const calm = document.documentElement.classList.contains('calm'), A = 75 * Math.PI / 180, [cx, R, y0, y1] = cv.dataset.g.split(',').map(Number), H = y1 - y0;
+    let cut, lab, g, rot = 0, v = 0, raf = 0, drag = null, lastX = 0, lastT = 0, ready = 0;
+    const draw = () => {
+      g.clearRect(0, 0, cv.width, cv.height); g.drawImage(cut, 0, 0);
+      const lw = lab.width, x0 = Math.max(0, Math.floor(cx - R)), x1 = Math.min(cv.width, Math.ceil(cx + R));
+      for (let x = x0; x < x1; x++) {
+        const u = (x + .5 - cx) / R; if (u <= -1 || u >= 1) continue;
+        let t = Math.asin(u) + rot; t = Math.atan2(Math.sin(t), Math.cos(t)); // -PI..PI
+        const q = Math.abs(t) <= A ? t : (t > 0 ? t - Math.PI : t + Math.PI); // the same label again on the far side; a narrow gap between the two
+        g.drawImage(lab, Math.max(0, Math.min(lw - 1.2, (q + A) / (2 * A) * lw)), 0, 1.2, lab.height, x, y0, 1, H);
+      }
+      // glass shading: dark rim on both sides, a fixed soft highlight
+      const s = g.createLinearGradient(cx - R, 0, cx + R, 0); s.addColorStop(0, 'rgba(0,0,0,.55)'); s.addColorStop(.14, 'rgba(0,0,0,.08)'); s.addColorStop(.3, 'rgba(255,255,255,.26)'); s.addColorStop(.4, 'rgba(255,255,255,0)'); s.addColorStop(.82, 'rgba(0,0,0,.06)'); s.addColorStop(1, 'rgba(0,0,0,.6)');
+      g.fillStyle = s; g.fillRect(cx - R, y0, 2 * R, H);
+    };
+    const tick = () => {
+      raf = 0; if (!drag) { rot += v; v += ((calm ? 0 : .006) - v) * .04; if (Math.abs(v - (calm ? 0 : .006)) < 1e-4 && calm) v = 0; }
+      draw(); if (!calm || drag || Math.abs(v) > 1e-4) raf = requestAnimationFrame(tick);
+    };
+    const start = () => { if (!raf) raf = requestAnimationFrame(tick); };
+    const load = () => new Promise(ok => {
+      cut = new Image(); lab = new Image(); let n = 0; const d = () => { if (++n === 2) { cv.width = cut.naturalWidth; cv.height = cut.naturalHeight; g = cv.getContext('2d'); ok(); } };
+      cut.onload = lab.onload = d; cut.onerror = lab.onerror = () => ok(1); cut.src = cv.dataset.cut; lab.src = cv.dataset.label;
+    });
+    const show = async on => {
+      if (on && !ready) { bt.disabled = true; const bad = await load(); bt.disabled = false; if (bad) return; ready = 1; }
+      if (on && f.classList.contains('on')) { f.classList.remove('on'); const fb = $('.fbtn', f); fb.setAttribute('aria-expanded', 'false'); }
+      f.classList.toggle('spin', on); cv.hidden = !on; bt.setAttribute('aria-pressed', on); bt.setAttribute('aria-label', on ? 'Show photo' : 'Turn the bottle');
+      const lb = $('span', bt), ic = $('svg', bt); lb.hidden = !on; ic.style.display = on ? 'none' : '';
+      if (on) { v = calm ? 0 : .05; start(); } else { cancelAnimationFrame(raf); raf = 0; }
+    };
+    bt.addEventListener('click', () => show(!f.classList.contains('spin')));
+    document.addEventListener('keydown', e => { if (e.key === 'Escape' && f.classList.contains('spin')) { show(false); bt.focus(); } });
+    document.addEventListener('click', e => { if (e.target.closest('[data-gthumb]') && f.classList.contains('spin')) show(false); });
+    cv.addEventListener('pointerdown', e => { if (e.button) return; e.stopPropagation(); drag = e.pointerId; lastX = e.clientX; lastT = e.timeStamp; v = 0; cv.classList.add('dg'); try { cv.setPointerCapture(e.pointerId); } catch { /* ok */ } start(); });
+    cv.addEventListener('pointermove', e => { if (drag !== e.pointerId) return; e.stopPropagation(); const dt = Math.max(1, e.timeStamp - lastT), dx = e.clientX - lastX, k = 2.6 / cv.getBoundingClientRect().width; rot -= dx * k; v = -dx * k * 16 / dt; lastX = e.clientX; lastT = e.timeStamp; });
+    ['pointerup', 'pointercancel', 'lostpointercapture'].forEach(n => cv.addEventListener(n, e => { if (drag !== e.pointerId) return; drag = null; cv.classList.remove('dg'); v = Math.max(-.12, Math.min(.12, v)); start(); }));
+  }
+}

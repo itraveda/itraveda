@@ -1,7 +1,15 @@
-import { esc, inr, pimg, lookVars } from '../../lib/util.js';
+import { esc, inr, pimg, lookVars, ASSET_V } from '../../lib/util.js';
 import { SITE, CATS, LEGACY, catSlug, siteOrigin, biz, nounOf, pctOff, range, vLabel } from '../../lib/site.js';
 import { page, card, bottle, stars, notFound, breadcrumbLD, priceBlock, ICON } from '../../lib/layout.js';
 import { listProducts } from '../../lib/catalog.js';
+
+// Phase 4: glass-wrap spin. A product with a flat label (public/products/GROUP-label.webp) and a cut-out (GROUP-cut.webp) gets a Spin button.
+// WRAP[group] = [bottle centre x, bottle radius, label top y, label bottom y], measured on the cut-out photo.
+const WRAP = {
+  bela: [204, 156, 432, 798], makarand: [175, 170, 438, 806],
+  vasundhara: [170, 169, 440, 810], pramodvan: [167, 166, 448, 806], khas: [168, 168, 452, 812], chameli: [169, 166, 437, 810],
+};
+const hasAsset = async (env, origin, path) => { if (!env.ASSETS) return false; try { const r = await env.ASSETS.fetch(new Request(origin + path, { method: 'HEAD' })); return r.ok && /image/.test(r.headers.get('content-type') || ''); } catch { return false; } };
 
 const cap = s => s.charAt(0).toUpperCase() + s.slice(1);
 
@@ -19,7 +27,7 @@ export async function onRequest(ctx) {
     p.grp ? D.prepare('select slug,size,price,mrp,stock,img from products where grp=? and active=1 and price>0 order by price,id').bind(p.grp).all() : { results: [] },
     ck ? listProducts(env, { cat: ck, limit: 8 }) : [],
     D.prepare('select id,slug,name,price from products where slug=? and active=1 and price>0 and stock>0').bind(SITE.giftSlug).first(),
-    (async () => { try { return await D.prepare('select color from product_look where key=?').bind(p.grp || p.slug).first(); } catch { return null; } })() // table is made by itraveda_all.sql; missing = default colour
+    (async () => { try { return await D.prepare('select color,why from product_look where key=?').bind(p.grp || p.slug).first(); } catch { return null; } })() // table is made by itraveda_all.sql; missing = default colour
   ]);
   const rv = rvq.results, sib = sibq.results, related = rel.filter(x => !(p.grp && x.grp === p.grp) && x.id !== p.id).slice(0, 4);
   const avg = rv.length ? rv.reduce((a, x) => a + x.rating, 0) / rv.length : 0;
@@ -38,6 +46,10 @@ export async function onRequest(ctx) {
   const sizes = sib.length > 1 ? `<div class="size-h">${vLabel(p.grp)} <small>${esc(p.size)}</small></div><div class="sizes" role="group" aria-label="${vLabel(p.grp)}">${sib.map(s => { const o = pctOff(s.mrp, s.price); return `<a class="size${s.slug === p.slug ? ' on' : ''}${s.stock <= 0 ? ' out' : ''}" href="/product/${esc(s.slug)}" ${s.slug === p.slug ? 'aria-current="true"' : ''}><b>${esc(s.size)}</b><span>${inr(s.price)}</span>${s.mrp > s.price ? `<s>${inr(s.mrp)}</s>` : ''}${o ? `<em>${o}% off</em>` : ''}</a>`; }).join('')}</div>` : '';
   const media = img ? `<img id="gmain" src="${esc(pimg(gal[0] || img))}" alt="${esc(title)} ${noun} by Itraveda" width="800" height="800"${/^\/products\//.test(gal[0] || img) ? ` srcset="${esc(pimg(gal[0] || img, 'md'))} 800w, ${esc(pimg(gal[0] || img))} 1200w" sizes="(max-width:860px) 100vw, 560px"` : ''} fetchpriority="high" decoding="async">` : bottle(p.name, 'big', noun);
   const thumbs = gal.length > 1 ? `<div class="pdp-thumbs" role="group" aria-label="Product photos">${gal.map((u, i) => `<button type="button" class="th${i ? '' : ' on'}" data-gthumb="${esc(pimg(u))}"${/^\/products\//.test(u) ? ` data-gmd="${esc(pimg(u, 'md'))}"` : ''} aria-label="Photo ${i + 1}"><img src="${esc(pimg(u, 'th'))}" alt="" width="72" height="72" loading="lazy" decoding="async"></button>`).join('')}</div>` : '';
+  const wg = p.grp || p.slug, wb = WRAP[wg];
+  const spin = wb && /^[\w-]+$/.test(wg) && (await Promise.all([hasAsset(env, origin, `/products/${wg}-cut.webp`), hasAsset(env, origin, `/products/${wg}-label.webp`)])).every(Boolean);
+  const wrapCv = spin ? `<canvas class="wrapc" hidden data-cut="/products/${wg}-cut.webp?v=${ASSET_V}" data-label="/products/${wg}-label.webp?v=${ASSET_V}" data-g="${wb.join(',')}" role="img" aria-label="${esc(title)} bottle, drag to turn"></canvas>` : '';
+  const wrapBtn = spin ? `<button class="wbtn" type="button" aria-pressed="false" aria-label="Turn the bottle"><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><ellipse cx="12" cy="12" rx="9" ry="4"/><path d="M12 3a4 9 0 0 1 0 18a4 9 0 0 1 0-18"/></svg><span hidden>Photo</span></button>` : '';
   const addAttrs = `data-id="${p.id}" data-n="${esc(title)}" data-p="${p.price}" data-m="${p.mrp || 0}" data-slug="${esc(p.slug)}" data-img="${esc(pimg(img, 'th'))}"`;
   const buy = sold ? `<p class="soldout"><b>Currently sold out</b></p><form class="box notify" data-notify data-pid="${p.id}" novalidate><b>Tell me when it is back</b><div class="dlv-row"><input type="email" name="email" required maxlength="120" placeholder="Your email" autocomplete="email" aria-label="Your email"><button class="btn sm">Notify me</button></div><p class="msg" role="status"></p></form>` : `<div class="buy"><label class="qty">Qty<select id="qty" aria-label="Quantity">${[1, 2, 3, 4, 5, 6].map(n => `<option>${n}</option>`).join('')}</select></label><button class="btn add" ${addAttrs}>Add to cart</button><button class="wish inline" data-wish="${p.id}" aria-label="Add to wishlist" aria-pressed="false">${ICON.heart}</button></div>`;
   const rvHtml = rv.map(x => `<article class="rev">${stars(x.rating)} <b>${esc(x.name)}</b><p>${esc(x.text)}</p></article>`).join('') || '<p class="muted">No reviews yet. Be the first to share your experience.</p>';
@@ -48,6 +60,9 @@ export async function onRequest(ctx) {
   const giftBtn = gift && !sold && p.slug !== SITE.giftSlug ? `<div class="gift-up">🎁 <span><b>Make it a gift</b><small>Add a gift box &amp; pouch for ${inr(gift.price)}</small></span><button class="btn sm ghost add" type="button" data-id="${gift.id}" data-n="${esc(gift.name)}" data-p="${gift.price}" data-m="0" data-slug="${esc(gift.slug)}" data-img="">Add</button></div>` : '';
   const notes = String(p.notes || '').split(/[,|]/).map(s => s.trim()).filter(Boolean).slice(0, 6);
   const meta = p.scent || notes.length || p.intent ? `<div class="pdp-meta">${p.scent ? `<p><b>Scent family</b>${esc(p.scent)}</p>` : ''}${notes.length ? `<p><b>Notes</b>${notes.map(n => `<span class="note">${esc(n)}</span>`).join('')}</p>` : ''}${p.intent ? `<p><b>When to wear</b>${esc(p.intent)}</p>` : ''}</div>` : '';
+  // Back of the main photo (Flip button): reason line, scent, notes, when to wear, sizes. Everything comes from fields the product already has.
+  const why = String(look?.why || '').slice(0, 120), sizeTxt = sib.length > 1 ? sib.map(x => x.size).join(' · ') : '';
+  const flipBack = `<div class="face fb"><small class="eyebrow">${esc(p.scent || p.category)}</small>${why ? `<p class="bk-w">${esc(why)}</p>` : ''}${notes.length ? `<div class="bk-g"><h4>Notes</h4><p class="bk-n">${notes.map(n => `<span>${esc(n)}</span>`).join('')}</p></div>` : ''}${p.intent ? `<div class="bk-g"><h4>When to wear</h4><p class="bk-i">${esc(p.intent)}</p></div>` : ''}${!why && !notes.length && !p.intent ? `<p class="bk-w">${esc(p.tagline)}</p>${p.desc ? `<p class="bk-i">${esc(String(p.desc).slice(0, 220))}</p>` : ''}` : ''}${sizeTxt ? `<p class="bk-s">${vLabel(p.grp)}: ${esc(sizeTxt)}</p>` : ''}</div>`;
   const freeLine = p.price >= SITE.freeShipOver ? 'Free shipping on this order' : `Free shipping above ${inr(SITE.freeShipOver)}`;
   const hrs = b.hours ? ' · ' + esc(b.hours) : '';
   const support = b.wa ? `<a href="https://wa.me/${b.wa}" rel="noopener"><b>WhatsApp support</b></a>${hrs}` : `<b>Need help?</b> <a href="/contact">Contact us</a>${hrs}`;
@@ -69,7 +84,7 @@ export async function onRequest(ctx) {
       }
     }],
     body: `<section class="wrap pad pdp-sec" data-vc data-id="${p.id}" data-n="${esc(title)}" data-p="${p.price}" data-cat="${esc(p.category)}"><nav class="crumbs" aria-label="Breadcrumb"><a href="/">Home</a> / <a href="/shop">Shop</a>${cat ? ` / <a href="/collection/${ck}">${esc(cat.name)}</a>` : ''}</nav>
-<div class="pdp"${lookVars(look?.color) ? ` style="${lookVars(look.color)}"` : ''}><div class="pdp-gal"><div class="pdp-media">${media}${off ? `<span class="badge">${off}% off</span>` : ''}</div>${thumbs}</div><div class="pdp-info">
+<div class="pdp"${lookVars(look?.color) ? ` style="${lookVars(look.color)}"` : ''}><div class="pdp-gal"><div class="pdp-flip flip"><div class="fin"><div class="face ff"><div class="pdp-media">${media}${off ? `<span class="badge">${off}% off</span>` : ''}${wrapCv}</div></div>${flipBack}</div><button class="fbtn lbl" type="button" aria-expanded="false" aria-label="Show notes and sizes">${ICON.flip}<span>Flip</span></button>${wrapBtn}</div>${thumbs}<p class="pdp-hint">${spin ? 'Turn the bottle with Spin · Flip for scent notes' : 'Drag the photo to tilt it · Flip for scent notes'}</p></div><div class="pdp-info">
 <small class="eyebrow">${esc(p.category)}</small><h1>${esc(title)}</h1>${hi}${rv.length ? `<p class="rate">${stars(avg)} <a href="#reviews">${avg.toFixed(1)} · ${rv.length} review${rv.length > 1 ? 's' : ''}</a></p>` : ''}
 <p class="tag">${esc(p.tagline)}</p>
 <p class="price-l"><b>${inr(p.price)}</b>${p.mrp > p.price ? ` <s class="mrp">${inr(p.mrp)}</s> <span class="off">${off}% off</span>` : ''}<small>Inclusive of all taxes</small></p>${low}${coupon}${sizes}${buy}${dlv}
