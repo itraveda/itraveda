@@ -1,0 +1,3 @@
+public/videos export-ignore
+public/products/*-md.webp export-ignore
+public/products/*-xs.webp export-ignore
