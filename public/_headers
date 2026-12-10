@@ -26,5 +26,9 @@
 # Product photos are requested as NAME.webp?v=NN (see pimg in lib/util.js); a new version number gets a fresh copy.
 /products/*
   Cache-Control: public, max-age=31536000, immutable
+# Self-hosted fonts never change under the same name.
+/fonts/*
+  Cache-Control: public, max-age=31536000, immutable
+  Access-Control-Allow-Origin: *
 /videos/*
   Cache-Control: public, max-age=2592000

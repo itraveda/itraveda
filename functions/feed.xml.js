@@ -7,7 +7,7 @@ const xml = s => String(s ?? '').replace(/[\u0000-\u001f]/g, ' ').replace(/[&<>"
 const money = n => Number(n || 0).toFixed(2) + ' INR';
 
 export async function onRequest({ env, request }) {
-  const o = siteOrigin(env, request), abs = u => /^https?:\/\//.test(u) ? u : o + u;
+  const o = siteOrigin(env, request), abs = u => /^https?:\/\//.test(u) ? u : o + String(u).replace(/^(\/products\/[\w.-]+)\.jpg$/, '$1.webp');
   const { results } = await env.DB.prepare("select id,slug,name,tagline,category,price,mrp,stock,img,desc,grp,size from products where active=1 and price>0 and slug!=? and img!='' order by id").bind(SITE.giftSlug).all();
   const items = results.map(p => {
     const title = p.name + (p.size ? ' ' + p.size : ''), sale = p.mrp > p.price;

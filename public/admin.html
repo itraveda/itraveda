@@ -167,6 +167,7 @@ label.chk input{width:auto;margin:0}
 .toast.bad{background:var(--err)}
 
 input.qe{width:78px;text-align:right;padding:5px 7px}
+.hr-row{display:flex;gap:16px;padding:14px 0;border-top:1px solid var(--line,#e6dccb)}.hr-row:first-of-type{border-top:0}.hr-row.off{opacity:.55}.hr-prev{flex:none;width:150px;height:150px;border-radius:12px;overflow:hidden;background:#f3ead8;display:flex;align-items:center;justify-content:center;color:#8a7a68;font-size:13px}.hr-prev img{width:150px;height:150px;object-fit:cover;display:block}.hr-main{flex:1;min-width:0}.hr-top{display:flex;align-items:center;gap:10px;flex-wrap:wrap}.hr-btns{margin-left:auto;display:flex;gap:6px}.hr-pick{padding:0;cursor:pointer;font:inherit;text-align:left}.hr-pick.sel{outline:3px solid var(--g,#b8893b);outline-offset:1px}.hr-add{display:flex;gap:10px;margin-top:14px;flex-wrap:wrap}.hr-add select{flex:1;min-width:200px}.hr-strip{display:flex;gap:12px;flex-wrap:wrap;margin-top:12px}.hr-strip figure{margin:0;width:84px;text-align:center}.hr-strip img,.hr-strip span{display:block;width:72px;height:72px;margin:0 auto;border-radius:10px;object-fit:cover;background:#f3ead8}.hr-strip figcaption{font-size:11px;margin-top:4px;line-height:1.25}@media(max-width:620px){.hr-row{flex-direction:column}.hr-prev,.hr-prev img{width:100%;height:auto;aspect-ratio:1/1;max-width:220px}}
 .gal{display:flex;flex-wrap:wrap;gap:10px;margin:8px 0}.gt{position:relative;width:96px;border:1px solid var(--line,#e6dccb);border-radius:10px;overflow:hidden;background:#fff}.gt img{width:96px;height:96px;object-fit:cover;display:block}.gt em{position:absolute;top:4px;left:4px;background:#b8893b;color:#fff;font-size:10px;font-style:normal;padding:1px 6px;border-radius:99px}.gt div{display:flex}.gt button{flex:1;border:0;background:#f6efe2;padding:8px 0;cursor:pointer;font-size:13px;min-height:36px}.gt button:disabled{opacity:.35}.gt select{width:100%;border:0;border-top:1px solid #eadfca;background:#fff;font-size:12px;padding:7px 2px;min-height:34px}.gt select.no{background:#fff4d6}
 .shp{display:grid;gap:8px}.shp label{margin:0}.srbox{border:1px dashed #b8893b;border-radius:10px;padding:10px 12px;margin-top:6px;display:grid;gap:6px}.srbox small{opacity:.75}.trkres{font-size:13px}
 #login form[hidden]{display:none}.center{text-align:center}
@@ -395,7 +396,7 @@ function productForm(p) {
 <div class="full"><b>Look</b> <span class="hint">colour, hero and reason line are shared by every size of this fragrance (the Size group)</span></div>
 <label>Accent colour <span class="hint">empty = default maroon</span><span class="up"><input type="color" id="lkp" value="${/^#[0-9a-f]{6}$/i.test(lk.color || '') ? x(lk.color) : '#6b1f2a'}" aria-label="Pick a colour" style="max-width:56px;padding:2px"><input name="look_color" id="lkc" maxlength="7" placeholder="#6b1f2a" value="${x(lk.color || '')}"></span></label>
 <label>Hero order <span class="hint">1 = first, 0 = none</span><input name="look_pos" type="number" min="0" max="99" value="${+lk.hero_pos || 0}"></label>
-<label class="chk full"><input type="checkbox" name="look_hero" ${lk.hero ? 'checked' : ''}> Hero product (shown big on the home page in the next update)</label>
+<label class="chk full"><input type="checkbox" name="look_hero" ${lk.hero ? 'checked' : ''}> Hero product (shown in the home page slider; set the order and the photo in the Home hero tab)</label>
 <label class="full">Reason line <span class="hint">max 90 characters, why this product is a hero</span><input name="look_why" maxlength="90" value="${x(lk.why || '')}"></label>
 <div class="full"><b>Photos</b> <span class="hint">first photo is the main one on cards and the product page</span><div id="gal" class="gal"></div>
 <p class="hint">Choose the <b>photo type</b> first, then add the photo. New photos go into this order by themselves: AI → Benefits → White → Other → Real. Old photos show “Type?”: set their type and press Auto-order if you want them sorted too.</p>
@@ -614,6 +615,68 @@ Object.assign(AFTER, {
   expenses: () => drawExpenses(), settings: () => drawSettings(),
   account: () => { $('#pwf').onsubmit = async e => { e.preventDefault(); const r = await api('password', Object.fromEntries(new FormData(e.target))); $('#pwm').className = 'msg ' + (r.error ? 'err' : 'ok'); $('#pwm').textContent = r.error || 'Password updated. Other devices were signed out.'; if (r.token) { localStorage.setItem('itr_t', r.token); e.target.reset(); } }; }
 });
+/* ---------- home hero: which products the home-page slider shows, their order, and which photo each one uses ---------- */
+const HS = { list: [], max: 4, ready: false };
+const heroGroups = () => {
+  const m = new Map();
+  for (const p of S.products) {
+    const key = p.grp || p.slug, g = m.get(key) || { key, name: p.name, imgs: [], live: false };
+    if (p.active && p.price > 0) g.live = true;
+    for (const u of [p.img, ...jparse(p.images, [])]) if (u && !g.imgs.includes(u)) g.imgs.push(u);
+    m.set(key, g);
+  }
+  return m;
+};
+function hero() { return '<div id="hr"><p class="empty">Loading…</p></div>'; }
+async function drawHero(fresh) {
+  if (!HS.ready || fresh) {
+    const r = await api('admin/settings'); if (r.s) S.set = r.s;
+    HS.max = Math.max(1, Math.min(6, Math.round(+S.set?.hero_max) || 4));
+    const seen = new Set(), l = [];
+    for (const p of S.products) { const k = p.grp || p.slug; if (p.look && p.look.hero && !seen.has(k)) { seen.add(k); l.push({ key: k, pos: +p.look.hero_pos || 99, img: p.look.hero_img || '', why: p.look.why || '' }); } }
+    HS.list = l.sort((a, b) => a.pos - b.pos || a.key.localeCompare(b.key)); HS.ready = true;
+  }
+  const el = $('#hr'); if (!el) return;
+  const G = heroGroups(), inList = new Set(HS.list.map(h => h.key)), free = [...G.values()].filter(g => g.live && !inList.has(g.key));
+  const shownOf = h => { const g = G.get(h.key); return h.img || (g && g.imgs[0]) || ''; };
+  const row = (h, i) => {
+    const g = G.get(h.key) || { name: h.key, imgs: [], live: false }, cur = shownOf(h);
+    return `<div class="hr-row${i >= HS.max ? ' off' : ''}" data-i="${i}"><div class="hr-prev">${cur ? `<img src="${x(pimgA(cur, 'sm'))}" alt="" width="150" height="150">` : '<span>No photo</span>'}</div>
+<div class="hr-main"><div class="hr-top"><b>${i + 1}. ${x(g.name)}</b>${g.live ? '' : ' <small class="low">not live, hidden on the site</small>'}${i >= HS.max ? ' <small class="low">not shown: above the slide limit</small>' : ''}
+<span class="hr-btns"><button type="button" class="btn ghost sm" data-h="up" ${i ? '' : 'disabled'} aria-label="Move up">↑</button><button type="button" class="btn ghost sm" data-h="dn" ${i < HS.list.length - 1 ? '' : 'disabled'} aria-label="Move down">↓</button><button type="button" class="btn ghost sm" data-h="rm">Remove</button></span></div>
+<span class="hint">Showcase photo: tap the photo to show in the slider (the first one is the product's main photo)</span>
+<div class="gal">${g.imgs.map((u, k) => `<button type="button" class="gt hr-pick${cur === u ? ' sel' : ''}" data-h="pick" data-u="${x(u)}" aria-pressed="${cur === u}"><img src="${x(pimgA(u, 'th'))}" alt="Photo ${k + 1}" loading="lazy" width="96" height="96">${k === 0 ? '<em>Main</em>' : ''}</button>`).join('') || '<small class="hint">This product has no photos yet. Add one in Products.</small>'}</div>
+<label>Reason line <span class="hint">max 90 characters, shown under the name</span><input data-h="why" maxlength="90" value="${x(h.why)}"></label></div></div>`;
+  };
+  el.innerHTML = `<div class="card sec"><h2>Home page hero slider</h2><p class="hint">The big rotating cards at the top of the home page. Choose which products appear, their order, and the photo each one shows. Changes appear on the website within a few minutes.</p>
+<div class="mf" style="padding:0"><label>Slides shown on the home page<select id="hrmax">${[1, 2, 3, 4, 5, 6].map(n => `<option value="${n}" ${n === HS.max ? 'selected' : ''}>${n}</option>`).join('')}</select></label></div>
+${HS.list.length ? `<div class="hr-strip" aria-label="Preview of the slider order">${HS.list.slice(0, HS.max).map((h, i) => { const c = shownOf(h), g = G.get(h.key); return `<figure>${c ? `<img src="${x(pimgA(c, 'th'))}" alt="" width="72" height="72">` : '<span></span>'}<figcaption>${i + 1}. ${x(g ? g.name : h.key)}</figcaption></figure>`; }).join('')}</div>` : '<p class="empty">No hero products chosen yet, so the website uses its default list. Add some below.</p>'}</div>
+<div class="card sec"><h2>Hero products</h2>${HS.list.map(row).join('')}
+<div class="hr-add"><select id="hradd" aria-label="Product to add">${free.map(g => `<option value="${x(g.key)}">${x(g.name)}</option>`).join('') || '<option value="">All live products are already added</option>'}</select><button type="button" class="btn ghost sm" data-h="add" ${free.length ? '' : 'disabled'}>+ Add to hero</button></div></div>
+<div class="acts"><button type="button" class="btn" data-h="save">Save home hero</button></div>`;
+  el.onclick = async e => {
+    const b = e.target.closest('[data-h]'); if (!b || b.disabled) return; const act = b.dataset.h, r = b.closest('.hr-row'), i = r ? +r.dataset.i : -1;
+    if (act === 'up' || act === 'dn') { const j = act === 'up' ? i - 1 : i + 1; if (HS.list[j]) { [HS.list[i], HS.list[j]] = [HS.list[j], HS.list[i]]; drawHero(); } }
+    else if (act === 'rm') { HS.list.splice(i, 1); drawHero(); }
+    else if (act === 'pick') { const g = G.get(HS.list[i].key); HS.list[i].img = g && b.dataset.u === g.imgs[0] ? '' : b.dataset.u; drawHero(); }
+    else if (act === 'add') { const k = $('#hradd').value; if (k) { HS.list.push({ key: k, img: '', why: '' }); drawHero(); } }
+    else if (act === 'save') {
+      b.disabled = true;
+      const s1 = await post('admin/settings', { hero_max: HS.max });
+      const s2 = s1.error ? s1 : await post('admin/hero', { items: HS.list.map(h => ({ key: h.key, img: h.img, why: h.why })) });
+      b.disabled = false; if (s2.error) return;
+      S.products = arr(await api('admin/products')); await drawHero(true);
+      toast(s2.photos === false ? 'Saved. To keep chosen photos, run itraveda_all.sql once (see README)' : 'Home hero saved', s2.photos === false);
+    }
+  };
+  el.oninput = e => { const t = e.target; if (t.dataset.h === 'why') HS.list[+t.closest('.hr-row').dataset.i].why = t.value; };
+  el.onchange = e => { if (e.target.id === 'hrmax') { HS.max = +e.target.value; drawHero(); } };
+}
+Object.assign(V, { hero });
+Object.assign(TITLES, { hero: 'Home hero' });
+NAV.splice(NAV.findIndex(n => n[0] === 'products') + 1, 0, ['hero', 'Home hero', ic('<rect x="3" y="5" width="18" height="12" rx="2"/><path d="M8 21h8M12 17v4"/><path d="m7 13 3-3 3 3 2-2 2 2"/>')]);
+Object.assign(AFTER, { hero: () => drawHero() });
+
 document.addEventListener('click', async e => {
   const a = e.target.closest('[data-a^="n:"]'); if (!a) return; const act = a.dataset.a.slice(2), id = +a.dataset.id;
   if (act === 'ship') saveShip(id, a.dataset.mark);

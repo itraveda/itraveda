@@ -603,9 +603,9 @@ const ADMIN = {
   },
   'GET orders': async c => J((await c.D.prepare('select * from orders order by id desc limit 200').all()).results),
   'GET products': async c => {
-    const [p, t, lk] = await Promise.all([c.D.prepare('select * from products order by id desc').all(), c.D.prepare('select url,type from photo_types').all().catch(() => ({ results: [] })), (async () => { try { return await c.D.prepare('select key,color,why,hero,hero_pos from product_look').all(); } catch { return { results: [] }; } })()]);
+    const [p, t, hp, lk] = await Promise.all([c.D.prepare('select * from products order by id desc').all(), c.D.prepare('select url,type from photo_types').all().catch(() => ({ results: [] })), c.D.prepare('select key,img from hero_pick').all().catch(() => ({ results: [] })), (async () => { try { return await c.D.prepare('select key,color,why,hero,hero_pos from product_look').all(); } catch { return { results: [] }; } })()]);
     const ty = {}; for (const r of t.results) ty[r.url] = r.type;
-    const lo = {}; for (const r of lk.results) lo[r.key] = { color: r.color, why: r.why, hero: r.hero, hero_pos: r.hero_pos };
+    const lo = {}; for (const r of lk.results) lo[r.key] = { color: r.color, why: r.why, hero: r.hero, hero_pos: r.hero_pos }; for (const r of hp.results) (lo[r.key] ||= {}).hero_img = r.img;
     return J(p.results.map(r => { let im = []; try { im = JSON.parse(r.images || '[]'); } catch { /* none */ } const pt = {}; for (const u of im) if (ty[u]) pt[u] = ty[u]; return { ...r, ptypes: pt, look: lo[r.grp || r.slug] || null }; }));
   },
   'GET report': async c => {

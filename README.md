@@ -1,3 +1,122 @@
+# Latest update: 50 ml perfume box photo (v53)
+
+Run `npm i --no-save esbuild`, `node build.mjs`, commit and push. Then run `itraveda_all.sql` once more in D1 (safe to repeat). Photo version is now 50.
+
+- **Box photo (navy 50 ml box, 4 sides) added to all 10 perfumes in 50 ml**, as the second-last photo: Beyond Aura, Black Crown, Black Oudh, Creed Virgin, Kashmiri Oudh, Royal Beast, The Monarch, Urban King, Vellure, White Oudh. One shared file: `/products/perfume-box-50ml.webp`.
+- The website on the picture was spelled "itravedafragance.in" (missing r). It was corrected to itravedafragrance.in before adding.
+- Not added to 100 ml perfumes: their box is maroon and says 100 ML, while this picture shows the navy 50 ML box.
+- Nothing changed in checkout, cart, payment, wallet, orders, mail, invoices or SEO code.
+
+# Latest update: Taruni 6 ml and Car Fragrance Cone photos (v52)
+
+Run `npm i --no-save esbuild`, `node build.mjs`, commit and push. Then run `itraveda_all.sql` once more in D1 (safe to repeat). Photo version is now 49.
+
+- **Taruni 6 ml**: 5 photos (before: 1). White background, wooden-block shot, brand highlights, fragrance notes, then your real photo.
+- **Car Fragrance Cone**: 11 photos (before: 3). Red on wooden stand, red white background, red benefits poster, brown white background, brown in car, brown close-up, brown in drawer, red on tray, then your 3 real photos.
+- Not added: the red cone hanging in the car. Its tag reads "FRAGRAUES" instead of FRAGRANCE. Replace it when corrected.
+- The real Taruni 6 ml photo in this batch was already on the product.
+- Nothing changed in checkout, cart, payment, wallet, orders, mail, invoices or SEO code.
+
+# Latest update: Shrikhand 3 ml and Taruni 3 ml photos (v51)
+
+Run `npm i --no-save esbuild`, `node build.mjs`, commit and push. Then run `itraveda_all.sql` once more in D1 (safe to repeat). Photo version is now 48.
+
+- **Shrikhand 3 ml**: 4 photos (before: 1). Sandalwood studio shot, fragrance notes, "Why choose Itraveda" poster, then your real photo.
+- **Taruni 3 ml**: 6 photos (before: 1). White background, rose-petal shot, features, fragrance notes, gift box, then your real photo.
+- Not added: the 6 Suvaas 12 ml pictures. Every one shows "Sunaas" on the bottle label (and the gift bag says "FRAGRNCE"). Replace them when corrected.
+- The real Suvaas 12 ml, Shrikhand 3 ml and Taruni 3 ml photos in this batch were already on the products.
+- Nothing changed in checkout, cart, payment, wallet, orders, mail, invoices or SEO code.
+
+# Latest update: Royal Beast 100 ml, Shrikhand 6 ml and Ram diffuser photos (v50)
+
+Run `npm i --no-save esbuild`, `node build.mjs`, commit and push. Then run `itraveda_all.sql` once more in D1 (safe to repeat). Photo version is now 47.
+
+- **Royal Beast 100 ml**: 6 photos (before: 2). Golden smoke shot, white background, features poster, green nature shot, then your 2 real photos.
+- **Shrikhand 6 ml**: 5 photos (before: 1). Dark studio shot, white background, attar features poster, gift box, then your real photo.
+- **Jai Shri Ram diffuser**: 7 photos (before: 3). White background, close-up, key features, how-to-use guide, then your 3 real photos.
+- **Shri Ram diffuser**: 5 photos (before: 3). Wall shot, four-room collage, then your 3 real photos.
+- Not added: the Shrikhand fragrance-notes picture. It has spelling mistakes ("golden-margols", "ultre") and shows "Heart Notes" twice. Replace it when corrected.
+- The real Royal Beast 100 ml and Shrikhand photos in this batch were already on the products.
+- Check: the Shrikhand features poster says "Kannauj"; the diffuser close-up and features pictures show "ITRA VEDA" (two words) on the plug.
+- Nothing changed in checkout, cart, payment, wallet, orders, mail, invoices or SEO code.
+
+# Latest update: Gulab Jal and Royal Beast 50 ml photos (v49)
+
+Run `npm i --no-save esbuild`, `node build.mjs`, commit and push. Then run `itraveda_all.sql` once more in D1 (safe to repeat). Photo version is now 46.
+
+- **Gulab Jal**: 7 photos (before: 2). Rose hero shot, white background, brand highlights, fragrance notes, gift box, then your 2 real photos.
+- **Royal Beast 50 ml**: 10 photos (before: 6). Golden smoke studio shot, white background, features poster, green nature shot, then your 6 real photos.
+- The 6 real Royal Beast photos in this batch (bottle, box front, back, sides) were already on the product, so they were not added again. Royal Beast 100 ml is a different (frosted) bottle, so it was left unchanged.
+- The Gulab Jal fragrance-notes picture lists jasmine, sandalwood and musk, while the label says 100% pure with no synthetic fragrance. Check this before running ads.
+- Nothing changed in checkout, cart, payment, wallet, orders, mail, invoices or SEO code.
+
+# Latest update: Mosaic Design 1, Om diffuser and Makarand photos (v48)
+
+Run `npm i --no-save esbuild`, `node build.mjs`, commit and push. Then run `itraveda_all.sql` once more in D1 (safe to repeat). Photo version is now 45.
+
+- **Diffuser, Design 1 (green flower mosaic)**: 8 photos (before: 4). White background, product poster, brand highlights, gifting poster, then your 4 real photos. These four pictures show a different "Itraveda" logo (leaf, with the registered mark) than the lotus logo used everywhere else. Replace them if that is not intended.
+- **Diffuser, Om design**: 7 photos (before: 3). Wall shot, white background, features, how-to-use guide, then your real photos.
+- **Makarand 6 ml**: 7 photos (before: 3). Four new pictures first (purple studio shot, purple notes poster, cream notes poster, wooden-box banner). The earlier picture with the "IRAVEDA" logo typo is now fifth.
+- Your uncropped real mosaic photos in this batch are the same shots already on Design 1 (those were cropped square), so they were not added again.
+- Still open: "Kashmini" pictures (Kashmiri Oudh 50 ml), "Survaas" vs "Suvaas".
+- Nothing changed in checkout, cart, payment, wallet, orders, mail, invoices or SEO code.
+
+# Latest update: Mosaic diffuser (Design 2) photos (v47)
+
+Run `npm i --no-save esbuild`, `node build.mjs`, commit and push. Then run `itraveda_all.sql` once more in D1 (safe to repeat). Photo version is now 44.
+
+- **Diffuser, Design 2 (colourful mosaic)**: 10 photos (before: 4). Close-up, white background, wall shot, product features, how-to-use guide, four-room collage, then your 4 real photos.
+- Your uncropped real photos in this batch are the same shots as the 4 already on the product (those were cropped square), so they were not added again.
+- Still open: "Kashmini" / "IRAVEDA" typo pictures (replace when corrected) and "Survaas" vs "Suvaas".
+- Nothing changed in checkout, cart, payment, wallet, orders, mail, invoices or SEO code.
+
+# Latest update: pictures that were held back, now added (v46)
+
+Run `npm i --no-save esbuild`, `node build.mjs`, commit and push. Then run `itraveda_all.sql` once more in D1 (safe to repeat). Photo version is now 43.
+
+- **Kashmiri Oudh 50 ml**: 7 photos (before: 4). Three new pictures added after the close-up: white background, purple flat-lay, and the poster with the model. **All three say "Kashmini Oudh" (not Kashmiri). Replace them when corrected versions are ready.**
+- **Makarand 6 ml**: new studio picture added first. **Its logo reads "IRAVEDA" (missing T). Replace it when a corrected version is ready.**
+- Open question from the last update: "Survaas" on the Suvaas and Gift Set pictures vs "Suvaas" on the site.
+- Nothing changed in checkout, cart, payment, wallet, orders, mail, invoices or SEO code.
+
+# Latest update: Ganpati diffuser and Sankalp attar photos (v45)
+
+Run `npm i --no-save esbuild`, `node build.mjs`, commit and push. Then run `itraveda_all.sql` once more in D1 (safe to repeat) so the live products pick up the new photo lists. Photo version is now 42 (photos download once more).
+
+- **Ganpati diffuser**: 8 photos (before: 4). White background, wall shot, product features, 3-step usage guide, then your 4 real photos.
+- **Saurabhya 6 ml**: 2 photos (new studio shot first, earlier photo kept).
+- **Suvaas 6 ml**: 2 photos (new studio shot first, earlier photo kept). The new picture spells the name "Survaas", the site says "Suvaas": check which is right.
+- **Sankalp Gift Set**: 3 photos (white-background box shot, benefits poster, earlier photo kept). Both new pictures also say "Survaas".
+- The Makarand picture was not added because its logo reads "IRAVEDA" (missing T).
+- Nothing changed in checkout, cart, payment, wallet, orders, mail, invoices or SEO code.
+
+# Latest update: Kashmiri Oudh 100 ml and Deer diffuser photos (v44)
+
+Run `npm i --no-save esbuild`, `node build.mjs`, commit and push. Then run `itraveda_all.sql` once more in D1 (safe to repeat) so the live products pick up the new photo lists. Photo version is now 41 (photos download once more).
+
+- **Kashmiri Oudh 100 ml**: 7 photos (before: 2). Hero shot, brand highlights, fragrance notes, white background, gift scene, then your 2 real photos.
+- **Deer diffuser**: 9 photos (before: 4). Dark studio shot, white background, wall shot, 3-step usage guide, home-use collage, then your 4 real photos.
+- The "Premium Amazon Product Features" picture was not added because it has the word Amazon on it.
+- Nothing changed in checkout, cart, payment, wallet, orders, mail, invoices or SEO code.
+
+# Latest update: Camphor, Gandharaja and Kashmiri Oudh photos (v43)
+
+Run `npm i --no-save esbuild`, `node build.mjs`, commit and push. Then run `itraveda_all.sql` once more in D1 (safe to repeat) so the live products pick up the new photo lists. Photo version is now 40 (photos download once more).
+
+- **Bhimseni Camphor** (product `camphor`): 7 photos (before: 3). Hero shot, benefits infographic, fragrance notes poster, white-background jar, then your 3 real photos.
+- **Gandharaja 6 ml**: 6 photos (before: 1). Jasmine shot, white background, marble shot, wood shot, flat-lay, then your real photo.
+- **Kashmiri Oudh 50 ml**: 4 photos (before: 2). Dark studio shot, close-up, your real photo, and the earlier real photo with the gift box kept at the end.
+- Wide and tall photos are placed on a soft blurred background so nothing is cropped.
+- Nothing changed in checkout, cart, payment, wallet, orders, mail, invoices or SEO code.
+
+# Latest update: Creed Virgin photos (v42)
+
+Run `npm i --no-save esbuild`, `node build.mjs`, commit and push. Then run `itraveda_all.sql` once more in D1 (safe to repeat) so the live products pick up the new photo lists. Photo version is now 39 (photos download once more).
+
+- **Creed Virgin 50 ml and 100 ml now have 7 photos each** (before: 2 each). 50 ml: dark studio shot, white background, lime and spice, marigold and ribbon, flat-lay, then your two real photos. 100 ml: dark studio shot, brand highlights, fragrance notes, white background, gift scene, then your two real photos.
+- Each photo is made in all five sizes the site uses. Tall phone photos and the 895 x 1120 pictures are placed on a soft blurred background so nothing is cropped.
+- Nothing changed in checkout, cart, payment, wallet, orders, mail, invoices or SEO code.
+
 # Latest update: Audit and polish (v41)
 
 No database change. Run `npm i --no-save esbuild`, `node build.mjs`, commit and push. Version is now `?v=33` (photos download once more).
@@ -441,3 +560,11 @@ Edit files, commit and push to GitHub: Cloudflare redeploys automatically. After
 - Photos for Makarand, Saurabhya, Suvaas and the gift set are in `public/products/`. Run `migrate_v15.sql` once (it sets the photos on both sizes and adds the gift set at ₹1,099, MRP ₹2,499; change the price any time in Admin). The photos then also appear in related products, cards, the feed and the sitemap.
 - Admin now accepts photo paths starting with `/products/` as well as `/img/`.
 - v21: new photos for Makarand and Chirantan (main photo + a second gallery photo each). Run `migrate_v16.sql` once after `migrate_v15.sql`.
+
+
+## Update: speed + Home hero (v51)
+- Run once after deploying: `npx wrangler d1 execute itraveda-db --remote --file=itraveda_all.sql` (adds the hero_pick table; safe to re-run).
+- After editing src/: `npm i --no-save esbuild` then `node build.mjs`, then `npx wrangler pages deploy public`.
+- Admin -> Home hero: choose hero products, order, showcase photo, reason line and number of slides (1-6).
+- Fonts are self-hosted in public/fonts (no Google Fonts on the storefront).
+- Photos re-encoded at WebP quality 78; unused .jpg copies and the spare chirantan-12ml-1..4 photos were removed.
