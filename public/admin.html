@@ -4,7 +4,7 @@
 <link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:wght@600;700&family=Inter:wght@400;500;600&family=Noto+Serif+Devanagari:wght@500&display=swap" rel="stylesheet">
 <style>
-:root{--m:#6b1f2a;--md:#4a1219;--g:#b8893b;--gl:#e9d3a0;--bg:#f6f1e7;--card:#fff;--ink:#2b2118;--mute:#7a6c5d;--line:#e8dfcd;--ok:#2f6b3f;--okbg:#e6f2e9;--warn:#9a6a10;--warnbg:#fbf0d6;--err:#a3262f;--errbg:#fbe7e8;--blue:#2a5d8f;--bluebg:#e5eef8;--r:12px;--serif:'Cormorant Garamond',Georgia,'Noto Serif Devanagari',serif;--sans:Inter,system-ui,-apple-system,'Segoe UI',Roboto,sans-serif}
+:root{--m:#590007;--md:#3a0004;--g:#7a1620;--gl:#e8d2b5;--bg:#f6f1e7;--card:#fff;--ink:#2b2118;--mute:#7a6c5d;--line:#e8dfcd;--ok:#2f6b3f;--okbg:#e6f2e9;--warn:#9a6a10;--warnbg:#fbf0d6;--err:#a3262f;--errbg:#fbe7e8;--blue:#2a5d8f;--bluebg:#e5eef8;--r:12px;--serif:'Cormorant Garamond',Georgia,'Noto Serif Devanagari',serif;--sans:Inter,system-ui,-apple-system,'Segoe UI',Roboto,sans-serif}
 *{box-sizing:border-box}
 html{-webkit-text-size-adjust:100%}
 body{margin:0;font:14px/1.5 var(--sans);color:var(--ink);background:var(--bg)}
@@ -18,14 +18,14 @@ h1,h2,h3{font-family:var(--serif);color:var(--md);margin:0;line-height:1.15}
 .btn{display:inline-flex;align-items:center;justify-content:center;gap:6px;border:1px solid var(--m);background:var(--m);color:#fff;border-radius:9px;padding:9px 16px;font-weight:600;cursor:pointer;text-decoration:none;white-space:nowrap}
 .btn:hover{background:var(--md)}
 .btn.ghost{background:#fff;color:var(--m)}
-.btn.ghost:hover{background:#f9ecee}
+.btn.ghost:hover{background:#efd9c0}
 .btn.sm{padding:6px 12px;font-size:13px}
 .btn.block{width:100%}
 .btn[disabled]{opacity:.6;cursor:wait}
 .lnk{background:none;border:0;color:var(--m);cursor:pointer;padding:2px 4px;text-decoration:underline;font-size:13px}
 .lnk.bad{color:var(--err)}
 input,select,textarea{width:100%;border:1px solid #d9ccb3;border-radius:9px;padding:9px 11px;background:#fff}
-input:focus,select:focus,textarea:focus{outline:2px solid #b8893b55;border-color:var(--g)}
+input:focus,select:focus,textarea:focus{outline:2px solid #7a162055;border-color:var(--g)}
 label{display:block;font-size:12px;font-weight:600;color:var(--mute);letter-spacing:.04em;text-transform:uppercase}
 label>input,label>select,label>textarea{margin-top:5px;text-transform:none;letter-spacing:0;font-weight:400;font-size:14px;color:var(--ink)}
 label.chk{display:flex;align-items:center;gap:8px;text-transform:none;letter-spacing:0;font-size:14px;color:var(--ink);font-weight:500}
@@ -62,7 +62,7 @@ label.chk input{width:auto;margin:0}
 .sec>h2{font-size:24px;margin-bottom:10px}
 
 /* cards, stats */
-.card{background:var(--card);border:1px solid var(--line);border-radius:var(--r);padding:18px;box-shadow:0 1px 2px #4a121912}
+.card{background:var(--card);border:1px solid var(--line);border-radius:var(--r);padding:18px;box-shadow:0 1px 2px #3a000412}
 .stats{display:grid;grid-template-columns:repeat(4,1fr);gap:12px}
 .stat.gold{grid-column:span 2}
 .stat{background:var(--card);border:1px solid var(--line);border-radius:var(--r);padding:14px 16px;position:relative;overflow:hidden}
@@ -107,7 +107,7 @@ label.chk input{width:auto;margin:0}
 
 /* orders */
 .ord{background:#fff;border:1px solid var(--line);border-radius:var(--r);margin-bottom:10px;overflow:hidden}
-.ord.open{border-color:var(--g);box-shadow:0 4px 18px #4a121914}
+.ord.open{border-color:var(--g);box-shadow:0 4px 18px #3a000414}
 .ord-h{display:grid;grid-template-columns:150px minmax(0,1.3fr) 110px 120px 24px;gap:12px;align-items:center;padding:13px 16px;cursor:pointer}
 .ord-h:hover{background:#fdfaf3}
 .ord-h small{display:block}
@@ -167,9 +167,9 @@ label.chk input{width:auto;margin:0}
 .toast.bad{background:var(--err)}
 
 input.qe{width:78px;text-align:right;padding:5px 7px}
-.hr-row{display:flex;gap:16px;padding:14px 0;border-top:1px solid var(--line,#e6dccb)}.hr-row:first-of-type{border-top:0}.hr-row.off{opacity:.55}.hr-prev{flex:none;width:150px;height:150px;border-radius:12px;overflow:hidden;background:#f3ead8;display:flex;align-items:center;justify-content:center;color:#8a7a68;font-size:13px}.hr-prev img{width:150px;height:150px;object-fit:cover;display:block}.hr-main{flex:1;min-width:0}.hr-top{display:flex;align-items:center;gap:10px;flex-wrap:wrap}.hr-btns{margin-left:auto;display:flex;gap:6px}.hr-pick{padding:0;cursor:pointer;font:inherit;text-align:left}.hr-pick.sel{outline:3px solid var(--g,#b8893b);outline-offset:1px}.hr-add{display:flex;gap:10px;margin-top:14px;flex-wrap:wrap}.hr-add select{flex:1;min-width:200px}.hr-strip{display:flex;gap:12px;flex-wrap:wrap;margin-top:12px}.hr-strip figure{margin:0;width:84px;text-align:center}.hr-strip img,.hr-strip span{display:block;width:72px;height:72px;margin:0 auto;border-radius:10px;object-fit:cover;background:#f3ead8}.hr-strip figcaption{font-size:11px;margin-top:4px;line-height:1.25}@media(max-width:620px){.hr-row{flex-direction:column}.hr-prev,.hr-prev img{width:100%;height:auto;aspect-ratio:1/1;max-width:220px}}
-.gal{display:flex;flex-wrap:wrap;gap:10px;margin:8px 0}.gt{position:relative;width:96px;border:1px solid var(--line,#e6dccb);border-radius:10px;overflow:hidden;background:#fff}.gt img{width:96px;height:96px;object-fit:cover;display:block}.gt em{position:absolute;top:4px;left:4px;background:#b8893b;color:#fff;font-size:10px;font-style:normal;padding:1px 6px;border-radius:99px}.gt div{display:flex}.gt button{flex:1;border:0;background:#f6efe2;padding:8px 0;cursor:pointer;font-size:13px;min-height:36px}.gt button:disabled{opacity:.35}.gt select{width:100%;border:0;border-top:1px solid #eadfca;background:#fff;font-size:12px;padding:7px 2px;min-height:34px}.gt select.no{background:#fff4d6}
-.shp{display:grid;gap:8px}.shp label{margin:0}.srbox{border:1px dashed #b8893b;border-radius:10px;padding:10px 12px;margin-top:6px;display:grid;gap:6px}.srbox small{opacity:.75}.trkres{font-size:13px}
+.hr-row{display:flex;gap:16px;padding:14px 0;border-top:1px solid var(--line,#e6dccb)}.hr-row:first-of-type{border-top:0}.hr-row.off{opacity:.55}.hr-prev{flex:none;width:150px;height:150px;border-radius:12px;overflow:hidden;background:#f3ead8;display:flex;align-items:center;justify-content:center;color:#8a7a68;font-size:13px}.hr-prev img{width:150px;height:150px;object-fit:cover;display:block}.hr-main{flex:1;min-width:0}.hr-top{display:flex;align-items:center;gap:10px;flex-wrap:wrap}.hr-btns{margin-left:auto;display:flex;gap:6px}.hr-pick{padding:0;cursor:pointer;font:inherit;text-align:left}.hr-pick.sel{outline:3px solid var(--g,#7a1620);outline-offset:1px}.hr-add{display:flex;gap:10px;margin-top:14px;flex-wrap:wrap}.hr-add select{flex:1;min-width:200px}.hr-strip{display:flex;gap:12px;flex-wrap:wrap;margin-top:12px}.hr-strip figure{margin:0;width:84px;text-align:center}.hr-strip img,.hr-strip span{display:block;width:72px;height:72px;margin:0 auto;border-radius:10px;object-fit:cover;background:#f3ead8}.hr-strip figcaption{font-size:11px;margin-top:4px;line-height:1.25}@media(max-width:620px){.hr-row{flex-direction:column}.hr-prev,.hr-prev img{width:100%;height:auto;aspect-ratio:1/1;max-width:220px}}
+.gal{display:flex;flex-wrap:wrap;gap:10px;margin:8px 0}.gt{position:relative;width:96px;border:1px solid var(--line,#e6dccb);border-radius:10px;overflow:hidden;background:#fff}.gt img{width:96px;height:96px;object-fit:cover;display:block}.gt em{position:absolute;top:4px;left:4px;background:#7a1620;color:#fff;font-size:10px;font-style:normal;padding:1px 6px;border-radius:99px}.gt div{display:flex}.gt button{flex:1;border:0;background:#f6efe2;padding:8px 0;cursor:pointer;font-size:13px;min-height:36px}.gt button:disabled{opacity:.35}.gt select{width:100%;border:0;border-top:1px solid #eadfca;background:#fff;font-size:12px;padding:7px 2px;min-height:34px}.gt select.no{background:#fff4d6}
+.shp{display:grid;gap:8px}.shp label{margin:0}.srbox{border:1px dashed #7a1620;border-radius:10px;padding:10px 12px;margin-top:6px;display:grid;gap:6px}.srbox small{opacity:.75}.trkres{font-size:13px}
 #login form[hidden]{display:none}.center{text-align:center}
 @media(max-width:900px){
   .app{grid-template-columns:minmax(0,1fr)}
@@ -396,7 +396,7 @@ function productForm(p) {
 <label class="full">Flip-card description, English <span class="hint">short, shown on the back of the card · shared by every size · no cure or income claims</span><textarea name="blurb_en" rows="2" maxlength="220">${x(p.blurb?.en || '')}</textarea></label>
 <label class="full">Flip-card description, Hindi <span class="hint">हिंदी में वही बात, छोटा और सरल</span><textarea name="blurb_hi" rows="2" maxlength="260" lang="hi">${x(p.blurb?.hi || '')}</textarea></label>
 <div class="full"><b>Look</b> <span class="hint">colour, hero and reason line are shared by every size of this fragrance (the Size group)</span></div>
-<label>Accent colour <span class="hint">empty = default maroon</span><span class="up"><input type="color" id="lkp" value="${/^#[0-9a-f]{6}$/i.test(lk.color || '') ? x(lk.color) : '#6b1f2a'}" aria-label="Pick a colour" style="max-width:56px;padding:2px"><input name="look_color" id="lkc" maxlength="7" placeholder="#6b1f2a" value="${x(lk.color || '')}"></span></label>
+<label>Accent colour <span class="hint">empty = default maroon</span><span class="up"><input type="color" id="lkp" value="${/^#[0-9a-f]{6}$/i.test(lk.color || '') ? x(lk.color) : '#590007'}" aria-label="Pick a colour" style="max-width:56px;padding:2px"><input name="look_color" id="lkc" maxlength="7" placeholder="#590007" value="${x(lk.color || '')}"></span></label>
 <label>Hero order <span class="hint">1 = first, 0 = none</span><input name="look_pos" type="number" min="0" max="99" value="${+lk.hero_pos || 0}"></label>
 <label class="chk full"><input type="checkbox" name="look_hero" ${lk.hero ? 'checked' : ''}> Hero product (shown in the home page slider; set the order and the photo in the Home hero tab)</label>
 <label class="full">Reason line <span class="hint">max 90 characters, why this product is a hero</span><input name="look_why" maxlength="90" value="${x(lk.why || '')}"></label>

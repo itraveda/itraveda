@@ -68,7 +68,7 @@ function addToCart(d, qty = 1) {
 }
 const AV = (document.currentScript && new URL(document.currentScript.src).searchParams.get('v')) || '27';
 const pimg = (u, k = '') => { u = String(u || ''); const m = /^\/products\/([\w.-]+?)(?:-(?:sm|th))?\.(?:webp|jpg)$/.exec(u); if (m) return `/products/${m[1]}${k ? '-' + k : ''}.webp?v=${AV}`; const n = /^\/img\/(p-[a-f0-9-]{36})(?:-(?:sm|th))?\.(webp|jpg)$/.exec(u); return n ? `/img/${n[1]}${k ? '-' + k : ''}.${n[2]}` : u; };
-const thumb = i => i.img ? `<img src="${esc(pimg(i.img, 'th'))}" alt="" loading="lazy">` : `<span style="font:600 26px Georgia;color:#6b1f2a">${esc((i.n || '?')[0])}</span>`;
+const thumb = i => i.img ? `<img src="${esc(pimg(i.img, 'th'))}" alt="" loading="lazy">` : `<span style="font:600 26px Georgia;color:#590007">${esc((i.n || '?')[0])}</span>`;
 
 /* ---------- shell: drawer, search, toast ---------- */
 document.body.insertAdjacentHTML('beforeend', `<div class="scrim" data-close></div>
@@ -181,6 +181,18 @@ document.addEventListener('keydown', e => { if (e.key === 'Escape') closeAll(); 
   }
 }
 
+/* ---------- home: hero 3D card follows the pointer ---------- */
+{
+  const hero = $('.hero'), t = hero && $('[data-tilt]', hero), card = t && $('.h3d-card', t);
+  if (card && !document.documentElement.classList.contains('calm') && !matchMedia('(prefers-reduced-motion:reduce)').matches) {
+    let raf = 0, tx = 0, ty = 0;
+    const apply = () => { raf = 0; const s = card.style; s.setProperty('--rx', (6 - ty * 16).toFixed(1) + 'deg'); s.setProperty('--ry', (-14 + tx * 26).toFixed(1) + 'deg'); s.setProperty('--sx', (50 + tx * 70).toFixed(0) + '%'); s.setProperty('--sy', (30 + ty * 70).toFixed(0) + '%'); };
+    const move = e => { const r = t.getBoundingClientRect(); tx = Math.max(-1, Math.min(1, (e.clientX - r.left - r.width / 2) / (r.width * 1.1))); ty = Math.max(-1, Math.min(1, (e.clientY - r.top - r.height / 2) / (r.height * 1.1))); if (!raf) raf = requestAnimationFrame(apply); };
+    const rest = () => { tx = ty = 0; if (!raf) raf = requestAnimationFrame(apply); };
+    hero.addEventListener('pointermove', move, { passive: true });
+    ['pointerleave', 'pointerup', 'pointercancel'].forEach(n => hero.addEventListener(n, rest));
+  }
+}
 /* ---------- home: hero arc rolls with scroll speed, collections fan like a deck ---------- */
 {
   const calm = document.documentElement.classList.contains('calm');
@@ -250,7 +262,7 @@ document.addEventListener('submit', async e => {
 async function wishPage(el) {
   const ids = store.get('itr_wish', []), all = await products() || [];
   const list = all.filter(p => ids.includes(p.id));
-  el.innerHTML = list.length ? `<div class="grid">${list.map(p => `<article class="card"><a class="media" href="/product/${esc(p.slug)}">${p.img ? `<img src="${esc(pimg(p.img, 'sm'))}" alt="${esc(p.name)}">` : `<span style="font:600 64px Georgia;color:#6b1f2a">${esc(p.name[0])}</span>`}</a><button class="wish on" data-wish="${p.id}" aria-label="Remove from wishlist">♥</button><div class="body"><h3><a href="/product/${esc(p.slug)}">${esc(p.name)}${p.size ? ' ' + esc(p.size) : ''}</a></h3><p class="tag">${esc(p.tagline)}</p><div class="foot"><span class="pr"><b class="price">${inr(p.price)}</b>${p.mrp > p.price ? ` <s class="mrp">${inr(p.mrp)}</s>` : ''}</span>${p.stock > 0 ? `<button class="btn sm add" data-id="${p.id}" data-n="${esc(p.name + (p.size ? ' ' + p.size : ''))}" data-p="${p.price}" data-m="${p.mrp || 0}" data-slug="${esc(p.slug)}" data-img="${esc(p.img || '')}">Add</button>` : '<span class="muted">Sold out</span>'}</div></div></article>`).join('')}</div>` : '<div class="empty"><p>Your wishlist is empty. Tap the heart on any fragrance to save it here.</p><a class="btn" href="/shop">Browse fragrances</a></div>';
+  el.innerHTML = list.length ? `<div class="grid">${list.map(p => `<article class="card"><a class="media" href="/product/${esc(p.slug)}">${p.img ? `<img src="${esc(pimg(p.img, 'sm'))}" alt="${esc(p.name)}">` : `<span style="font:600 64px Georgia;color:#590007">${esc(p.name[0])}</span>`}</a><button class="wish on" data-wish="${p.id}" aria-label="Remove from wishlist">♥</button><div class="body"><h3><a href="/product/${esc(p.slug)}">${esc(p.name)}${p.size ? ' ' + esc(p.size) : ''}</a></h3><p class="tag">${esc(p.tagline)}</p><div class="foot"><span class="pr"><b class="price">${inr(p.price)}</b>${p.mrp > p.price ? ` <s class="mrp">${inr(p.mrp)}</s>` : ''}</span>${p.stock > 0 ? `<button class="btn sm add" data-id="${p.id}" data-n="${esc(p.name + (p.size ? ' ' + p.size : ''))}" data-p="${p.price}" data-m="${p.mrp || 0}" data-slug="${esc(p.slug)}" data-img="${esc(p.img || '')}">Add</button>` : '<span class="muted">Sold out</span>'}</div></div></article>`).join('')}</div>` : '<div class="empty"><p>Your wishlist is empty. Tap the heart on any fragrance to save it here.</p><a class="btn" href="/shop">Browse fragrances</a></div>';
 }
 
 /* ---------- delivery details rules (same as the server) ---------- */
@@ -356,7 +368,7 @@ async function checkoutPage(el) {
     try {
       if (r.oid) {
         await load('https://checkout.razorpay.com/v1/checkout.js');
-        new Razorpay({ key: r.key, order_id: r.oid, amount: r.amount, currency: 'INR', name: 'Itraveda', prefill: { name: d.name, contact: d.phone, email: d.email }, theme: { color: '#6b1f2a' },
+        new Razorpay({ key: r.key, order_id: r.oid, amount: r.amount, currency: 'INR', name: 'Itraveda', prefill: { name: d.name, contact: d.phone, email: d.email }, theme: { color: '#590007' },
           handler: async x => { btn.textContent = 'Confirming payment…'; const v = await api('verify', { ref: r.ref, ...x }); v.error ? say(form, 'Payment received but confirmation is pending. Please check your order page shortly.') : 0; done(); },
           modal: { ondismiss: () => { say(form, 'Payment was not completed. Your order is held for 30 minutes; place the order again to retry.'); reset(); } } }).open();
       } else if (r.session) {
@@ -528,7 +540,7 @@ const pp = $('[data-prepaid]'); if (pp && online() && saveText()) { $('span', pp
       all = all || []; const me = all.find(p => p.id === cur), seen = new Set([me && me.grp ? me.grp : 'id' + cur]), out = [];
       for (const id of before) { const p = all.find(x => x.id === id); if (!p) continue; const k = p.grp || 'id' + p.id; if (seen.has(k)) continue; seen.add(k); out.push(p); if (out.length === 4) break; }
       if (!out.length) return;
-      $('#recentgrid').innerHTML = out.map(p => `<article class="card"><a class="media" href="/product/${esc(p.slug)}" aria-label="${esc(p.name)}">${p.img ? `<img src="${esc(pimg(p.img, 'sm'))}" alt="${esc(p.name)}" width="400" height="400" loading="lazy" decoding="async">` : `<span style="font:600 64px Georgia;color:#6b1f2a">${esc((p.name || '?')[0])}</span>`}</a><div class="body"><h3><a href="/product/${esc(p.slug)}">${esc(p.name)}</a></h3><div class="foot"><span class="pr"><b class="price">${inr(p.price)}</b>${p.mrp > p.price ? ` <s class="mrp">${inr(p.mrp)}</s>` : ''}</span></div></div></article>`).join('');
+      $('#recentgrid').innerHTML = out.map(p => `<article class="card"><a class="media" href="/product/${esc(p.slug)}" aria-label="${esc(p.name)}">${p.img ? `<img src="${esc(pimg(p.img, 'sm'))}" alt="${esc(p.name)}" width="400" height="400" loading="lazy" decoding="async">` : `<span style="font:600 64px Georgia;color:#590007">${esc((p.name || '?')[0])}</span>`}</a><div class="body"><h3><a href="/product/${esc(p.slug)}">${esc(p.name)}</a></h3><div class="foot"><span class="pr"><b class="price">${inr(p.price)}</b>${p.mrp > p.price ? ` <s class="mrp">${inr(p.mrp)}</s>` : ''}</span></div></div></article>`).join('');
       rc.hidden = false;
     });
   }

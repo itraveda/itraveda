@@ -1,11 +1,29 @@
-# Latest update: flip-card descriptions checked and refined (v56)
+# Latest update: home hero rebuilt with a 3D product card, aligned to the design (v58)
 
-Only `itraveda_all.sql` and this README changed. Run `itraveda_all.sql` once in D1 (safe to repeat).
+Commit and push. `public/style.css` and `public/app.js` were rebuilt from `src/`; asset version is now 54, so browsers load the new hero. No D1 change needed for this step.
 
-- **All 30 product groups now have an English and a Hindi flip-card description** (the 29 shop products from v55, plus the Gift box & pouch add-on). Each is shared by every size of that product.
-- **Rechecked against internet sources** and reworded where it helped: Gandharaja (the name means "king of fragrance", the Indian name of the gardenia), Vasundhara (mitti attar: baked clay distilled in a copper deg, as in Kannauj), Khas (vetiver, the traditional hot-weather scent).
-- **Your own edits are safe.** The three reworded descriptions replace the older default only if you have not edited them in Admin; anything you changed stays as you wrote it.
-- Please still read each one once and correct anything about your own product (exact notes, base oil) that differs.
+- **3D card:** the hero product now sits on a real 3D card with visible thickness (stacked burgundy edge), a soft floor shadow, a glossy shine, and a slow idle float. On desktop it tilts toward the pointer; on phones it floats gently. It is switched off for visitors who prefer reduced motion (and when the site's `calm` mode is on).
+- **Alignment fixed:** the beige panel is now part of the hero grid itself (not a fixed percentage of the screen), so the card is always centred in it and the headline lines up with the logo at every screen width, from phones to wide monitors.
+- **Phones:** the card comes first on a beige panel with a slanted lower edge, then the sage block with the text and buttons.
+- **Hero-products slider:** if you have chosen hero products in Admin, the existing 3D slider is used instead, sits in the same beige panel and keeps its own 3D look; its depth shadow is now burgundy-tinted to suit the palette.
+- Files changed: `lib/pages.js` (hero markup), `src/app.js` (pointer tilt), `src/style.css` (hero + 3D card).
+
+# Latest update: new colour style, Option C (sage + warm beige + deep burgundy) (v57)
+
+Commit and push. `public/style.css` and `public/app.js` were rebuilt from `src/`, and the asset version is now 53, so browsers fetch the new colours (product photos download once more). Also run `itraveda_all.sql` once in D1 (safe to repeat) for the flip-card descriptions below.
+
+- **Palette (from the video):** deep burgundy `#590007` (top bar, footer, buttons, headings, badges), warm cream beige `#E8D2B5` (page background; cards are a lighter `#F3E5CF`), muted sage grey `#A5A79B` (header and the left half of the home hero).
+- **Home hero:** sage on the left, beige on the right with a slanted edge, burgundy headline and buttons (plain sage on phones).
+- **One accent colour:** burgundy replaces the old gold for buttons, badges, labels, focus rings and the cart count. On dark areas (top bar, footer, phone menu, flip-card back) it flips to beige so it stays visible.
+- Also matched: browser theme colour, app icon, Razorpay payment window, order emails, invoice and admin panel.
+- To change colours later, edit the `:root` values and the "v57 colour" block at the end of `src/style.css`, then run `npm i --no-save esbuild` and `node build.mjs`.
+- Nothing changed in checkout, cart, payments, wallet, orders, SEO or product data.
+
+# Flip-card descriptions checked and refined (v56)
+
+- All 30 product groups (29 shop products + the gift box add-on) have an English and a Hindi flip-card description, shared by every size.
+- Rechecked against internet sources: Gandharaja (the name means "king of fragrance", an old Indian name of the gardenia), Vasundhara (mitti attar: baked clay distilled in a copper deg, as in Kannauj), Khas (vetiver, the traditional hot-weather scent).
+- Your own edits in Admin are kept: the three reworded descriptions only replace the older default if you have not edited them.
 
 # Latest update: flip-card descriptions in English and Hindi (v55)
 
