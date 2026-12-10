@@ -1,3 +1,29 @@
+# Latest update: flip-card descriptions checked and refined (v56)
+
+Only `itraveda_all.sql` and this README changed. Run `itraveda_all.sql` once in D1 (safe to repeat).
+
+- **All 30 product groups now have an English and a Hindi flip-card description** (the 29 shop products from v55, plus the Gift box & pouch add-on). Each is shared by every size of that product.
+- **Rechecked against internet sources** and reworded where it helped: Gandharaja (the name means "king of fragrance", the Indian name of the gardenia), Vasundhara (mitti attar: baked clay distilled in a copper deg, as in Kannauj), Khas (vetiver, the traditional hot-weather scent).
+- **Your own edits are safe.** The three reworded descriptions replace the older default only if you have not edited them in Admin; anything you changed stays as you wrote it.
+- Please still read each one once and correct anything about your own product (exact notes, base oil) that differs.
+
+# Latest update: flip-card descriptions in English and Hindi (v55)
+
+Commit and push, then run `itraveda_all.sql` once in D1 (safe to repeat; it never overwrites descriptions you edit). Photo/asset version is now 52, so photos download once more.
+
+- **Every shop product (29 fragrances / items) now has a short description on the back of its card** (tap the flip button) and on the product page's flip side, in English and Hindi. An **EN / हिं** button on the card switches all cards at once and is remembered on that device.
+- Written from research on how attars are made and what each note smells like (jasmine sambac for Bela, large-flowered jasmine for Chameli, vetiver for Khas, baked-clay "first rain" for Vasundhara, and so on). Sankalp wording stays faith-based, with no cure or income claims. Please read each one once and correct anything about your own product that differs.
+- **Edit them in Admin -> Products -> edit a product -> Flip-card description (English / Hindi).** Saved for every size of that fragrance.
+- On small phones the back of a card shows only the description, the language button and Add to cart (notes and sizes are on the product page); long text scrolls inside the card.
+
+# Latest update: photo upload without R2, delivery and online-payment rules in Admin, secret Rs 1 test coupon (v54)
+
+Run `node build.mjs` is NOT needed (public/app.js was patched in place; src/app.js has the same change). Commit and push, then run `itraveda_all.sql` once in D1 (safe to repeat).
+
+- **Photo upload now works without R2.** Admin -> Products -> Photos -> Choose files saves the photo in the database (table `img_store`) when R2 is not connected, and in R2 when it is. The browser shrinks each photo first. Without R2 one photo copy must be under about 1.3 MB (use Quality: Medium or Low, or Size: Standard).
+- **Delivery and online payment (Admin -> Settings -> "Delivery & online payment offer")**: free delivery from Rs 499, Rs 99 below that, 5% off for paying online with a Rs 500 maximum. All five numbers are editable and update the cart, checkout, product pages, FAQ, policy pages and the server total.
+- **Secret payment-test coupon `PAYTEST1`** (Admin -> Settings -> "Payment test coupon"). A customer you allow pays Rs 1 in total for any cart: no delivery charge, no wallet, no online discount. Allow accounts in Admin -> Coupons -> PAYTEST1 -> Allowed accounts (the customer must already have an account). Change the code or switch it off in Settings whenever you like. Turn it off after testing.
+
 # Latest update: 50 ml perfume box photo (v53)
 
 Run `npm i --no-save esbuild`, `node build.mjs`, commit and push. Then run `itraveda_all.sql` once more in D1 (safe to repeat). Photo version is now 50.

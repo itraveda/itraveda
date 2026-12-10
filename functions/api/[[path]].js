@@ -148,6 +148,11 @@ async function couponCheck(c, code, sub) {
   if (!code2) return { disc: 0 };
   const bad = { err: 'This coupon code is not valid' };
   if (RETIRED_COUPONS.includes(code2)) { c.wait(purgeRetired(D)); return bad; }
+  // Secret ₹1 payment-test coupon (Admin -> Settings). The coupon row is made on first use, as a private coupon that takes nothing off by itself:
+  // the ₹1 total is worked out in createOrder, so if the test is switched off or the code is changed, the old row can never give a discount.
+  const S0 = await getSettings(c.env), testCode = String(S0.test_code || '').toUpperCase(), isTest = !!testCode && code2 === testCode;
+  if (isTest && !son(S0, 'test_on')) return bad;
+  if (isTest) await D.prepare('insert or ignore into coupons(code,pct,flat,min,active,private,peruser,maxuse) values(?,0,0,0,1,1,0,0)').bind(code2).run();
   const cp = await D.prepare('select * from coupons where code=? and active=1').bind(code2).first();
   if (!cp) return bad;
   // secret coupon (ITRAVEDA25): works only for accounts you added in Admin -> Coupons. Everyone else sees the same "not valid" message.
@@ -158,6 +163,7 @@ async function couponCheck(c, code, sub) {
   if (cp.expires && cp.expires < new Date().toISOString().slice(0, 10)) return { err: 'This coupon has expired' };
   if (cp.maxuse && cp.used >= cp.maxuse) return { err: 'This coupon has been fully used' };
   if (sub < cp.min) return { err: `Add items worth ₹${cp.min} or more to use this coupon` };
+  if (isTest) return { cp, disc: Math.max(0, sub - 1), test: 1 }; // the whole order costs ₹1: no shipping, wallet or online discount (see createOrder)
   const S = await getSettings(c.env), cap = Math.min(cp.maxoff || Infinity, sn(S, 'max_off') || Infinity);
   const off = cp.flat ? cp.flat : Math.floor(sub * cp.pct / 100);
   return { cp, disc: Math.max(0, Math.min(sub, off, cap)) };
@@ -263,17 +269,17 @@ async function createOrder(c) {
   if (ps.length !== ids.length) return J({ error: 'An item in your cart is no longer available. Please review your cart.' }, 400);
   let sub = 0; const items = [];
   for (const p of ps) { const q = want.get(p.id); if (p.stock < q) return J({ error: `Only ${Math.max(p.stock, 0)} left of ${p.name}${p.size ? ' ' + p.size : ''}` }, 400); sub += p.price * q; items.push({ id: p.id, n: p.name + (p.size ? ' ' + p.size : ''), q, p: p.price }); }
-  const { cp, disc = 0, err } = await couponCheck(c, b.coupon, sub);
+  const { cp, disc = 0, err, test = 0 } = await couponCheck(c, b.coupon, sub);
   if (err) return J({ error: err }, 400);
   // ---- Itraveda Wallet: up to wallet_pct % of the order after the coupon; coupon + wallet never above max_off
   const S = await getSettings(env), uid = c.me?.id || null;
   let wantWallet = 0;
-  if (b.wallet && uid && son(S, 'wallet_on')) {
+  if (b.wallet && uid && son(S, 'wallet_on') && !test) {
     const u = await D.prepare('select wallet_off from users where id=?').bind(uid).first();
     if (u && !u.wallet_off) wantWallet = W.walletUse(S, await W.balance(D, uid), sub - disc, disc);
   }
   // Free shipping is judged before the wallet and the online-payment discount, so neither can take the order below the free-shipping line.
-  const ship = sub - disc >= SITE.freeShipOver ? 0 : SITE.shipFee, off = prepaidOff(sub - disc - wantWallet, method), total = sub - disc - wantWallet - off + ship, ref = crypto.randomUUID(), utm = cleanUtm(b.utm);
+  const ship = test || sub - disc >= SITE.freeShipOver ? 0 : SITE.shipFee, off = test ? 0 : prepaidOff(sub - disc - wantWallet, method), total = sub - disc - wantWallet - off + ship, ref = crypto.randomUUID(), utm = cleanUtm(b.utm);
 
   // claim the coupon atomically so its max-use limit and its once-per-customer rule can never be beaten; released again if the order fails
   let claimed = 0, usesRow = 0;
@@ -495,8 +501,8 @@ const ROUTES = {
 
   'POST coupon': async c => {
     if (!await limit(c, 'cpn:' + c.ip, 40, 3600)) return TOO_MANY();
-    const b = await c.body(), { disc, err } = await couponCheck(c, b.code, Math.max(0, +b.subtotal || 0));
-    return err ? J({ error: err }, 400) : J({ ok: 1, discount: disc });
+    const b = await c.body(), { disc, err, test } = await couponCheck(c, b.code, Math.max(0, +b.subtotal || 0));
+    return err ? J({ error: err }, 400) : J({ ok: 1, discount: disc, ...(test && { test: 1 }) });
   },
   'POST order': createOrder,
   'POST verify': async c => {
@@ -565,24 +571,34 @@ const ROUTES = {
 };
 
 // ---------------------------------------------------------------- admin routes (role re-checked in the database)
+// Photos go to R2 when it is connected; otherwise they are kept in the database (table img_store), so uploads work with no extra setup.
+// The browser shrinks every photo before upload, so the database copy stays small. Serving is in functions/img/[key].js.
+async function putPhoto(c, key, buf, type) {
+  if (c.env.R2) { await c.env.R2.put(key, buf, { httpMetadata: { contentType: type } }); return; }
+  if (buf.byteLength > 1300 * 1024) throw new Error('big');
+  await c.D.prepare('create table if not exists img_store(k text primary key, type text, data text, created text default current_timestamp)').run();
+  let bin = ''; const u8 = new Uint8Array(buf);
+  for (let i = 0; i < u8.length; i += 8192) bin += String.fromCharCode.apply(null, u8.subarray(i, i + 8192));
+  await c.D.prepare('insert or replace into img_store(k,type,data) values(?,?,?)').bind(key, type, btoa(bin)).run();
+}
 const PHOTO_TYPES = ['ai', 'benefits', 'white', 'other', 'real'];
 const ADMIN = {
   'POST upload': async c => {
-    if (!c.env.R2) return J({ error: 'Photo storage (R2) is not connected. See the README.' }, 400);
     const type = (c.rq.headers.get('content-type') || '').split(';')[0], ext = { 'image/jpeg': 'jpg', 'image/png': 'png', 'image/webp': 'webp', 'image/gif': 'gif' }[type];
     if (!ext) return J({ error: 'Only JPG, PNG, WebP or GIF images are allowed' }, 400);
     const buf = await c.rq.arrayBuffer();
     if (!buf.byteLength || buf.byteLength > 5 * 1024 * 1024) return J({ error: 'Image must be under 5 MB' }, 400);
+    if (!c.env.R2 && buf.byteLength > 1300 * 1024) return J({ error: 'This photo is too big to save without R2. Choose a smaller size or lower quality in the box below, then try again.' }, 400);
     // A small (sm, cards) or thumbnail (th) copy of a photo that was just uploaded: x-base = the id of the main photo.
     const base = c.rq.headers.get('x-base'), variant = c.rq.headers.get('x-variant');
     if (base || variant) {
       if (!/^p-[a-f0-9-]{36}$/.test(base || '') || !['sm', 'th'].includes(variant) || ext === 'gif' || buf.byteLength > 600 * 1024) return J({ error: 'Bad photo copy' }, 400);
-      await c.env.R2.put(`${base}-${variant}.${ext}`, buf, { httpMetadata: { contentType: type } });
+      await putPhoto(c, `${base}-${variant}.${ext}`, buf, type);
       return J({ ok: 1 });
     }
     // Still images get a "p-" id: they come with -sm and -th copies. GIFs stay a single file.
     const k = (ext === 'gif' ? '' : 'p-') + crypto.randomUUID() + '.' + ext;
-    await c.env.R2.put(k, buf, { httpMetadata: { contentType: type } });
+    await putPhoto(c, k, buf, type);
     return J({ url: '/img/' + k });
   },
   'GET stats': async c => {
@@ -606,7 +622,8 @@ const ADMIN = {
     const [p, t, hp, lk] = await Promise.all([c.D.prepare('select * from products order by id desc').all(), c.D.prepare('select url,type from photo_types').all().catch(() => ({ results: [] })), c.D.prepare('select key,img from hero_pick').all().catch(() => ({ results: [] })), (async () => { try { return await c.D.prepare('select key,color,why,hero,hero_pos from product_look').all(); } catch { return { results: [] }; } })()]);
     const ty = {}; for (const r of t.results) ty[r.url] = r.type;
     const lo = {}; for (const r of lk.results) lo[r.key] = { color: r.color, why: r.why, hero: r.hero, hero_pos: r.hero_pos }; for (const r of hp.results) (lo[r.key] ||= {}).hero_img = r.img;
-    return J(p.results.map(r => { let im = []; try { im = JSON.parse(r.images || '[]'); } catch { /* none */ } const pt = {}; for (const u of im) if (ty[u]) pt[u] = ty[u]; return { ...r, ptypes: pt, look: lo[r.grp || r.slug] || null }; }));
+    const bl = {}; try { for (const r of (await c.D.prepare('select key,en,hi from product_blurb').all()).results) bl[r.key] = { en: r.en, hi: r.hi }; } catch { /* table made by itraveda_all.sql */ }
+    return J(p.results.map(r => { let im = []; try { im = JSON.parse(r.images || '[]'); } catch { /* none */ } const pt = {}; for (const u of im) if (ty[u]) pt[u] = ty[u]; return { ...r, ptypes: pt, look: lo[r.grp || r.slug] || null, blurb: bl[r.grp || r.slug] || null }; }));
   },
   'GET report': async c => {
     const t = {};
@@ -684,6 +701,15 @@ const ADMIN = {
         if (!color && !why && !hero && !hpos) await c.D.prepare('delete from product_look where key=?').bind(key).run();
         else await c.D.prepare('insert into product_look(key,color,why,hero,hero_pos) values(?,?,?,?,?) on conflict(key) do update set color=excluded.color,why=excluded.why,hero=excluded.hero,hero_pos=excluded.hero_pos').bind(key, color, why, hero, hpos).run();
       } catch { /* the product itself is saved; the Look table is made by itraveda_all.sql */ }
+    }
+    // Short flip-card description in English and Hindi: one row per size group, so every size of a fragrance shares it.
+    if (b.blurb && typeof b.blurb === 'object') {
+      const key = clean(b.grp, 60) || slug, en = clean(b.blurb.en, 220), hi = clean(b.blurb.hi, 260);
+      try {
+        await c.D.prepare('create table if not exists product_blurb(key text primary key, en text default \'\', hi text default \'\')').run();
+        if (!en && !hi) await c.D.prepare('delete from product_blurb where key=?').bind(key).run();
+        else await c.D.prepare('insert into product_blurb(key,en,hi) values(?,?,?) on conflict(key) do update set en=excluded.en,hi=excluded.hi').bind(key, en, hi).run();
+      } catch { /* the product itself is saved */ }
     }
     if (b.id && active && before && before.stock <= 0 && stock > 0) await notifyRestock(c, +b.id);
     return J({ ok: 1 });

@@ -20,8 +20,8 @@ const UTM_KEYS = ['utm_source', 'utm_medium', 'utm_campaign', 'utm_content', 'ut
 const utmGet = () => { const u = store.get('itr_utm', null); return u && u.d && Date.now() - u.t < 30 * 864e5 ? u.d : undefined; };
 const fb = (e, d) => window.fbq && fbq('track', e, d);
 const online = () => (C.pay || []).some(m => m !== 'cod');
-const saveText = () => C.po && (C.po.pct ? C.po.pct + '%' : C.po.flat ? inr(C.po.flat) : '');
-const prepaidOff = (base, m) => m === 'cod' || !C.po ? 0 : Math.max(0, Math.min(base, C.po.pct ? Math.floor(base * C.po.pct / 100) : (C.po.flat || 0)));
+const saveText = () => C.po && (C.po.pct ? C.po.pct + '%' + (C.po.max ? ' (up to ' + inr(C.po.max) + ')' : '') : C.po.flat ? inr(C.po.flat) : '');
+const prepaidOff = (base, m) => m === 'cod' || !C.po ? 0 : Math.max(0, Math.min(base, C.po.max || Infinity, C.po.pct ? Math.floor(base * C.po.pct / 100) : (C.po.flat || 0)));
 
 /* ---------- API ---------- */
 const needsTs = new Set(['order', 'signup', 'login', 'review', 'contact', 'otp', 'notify-stock']);
@@ -273,7 +273,7 @@ const STATES = ['Andhra Pradesh', 'Arunachal Pradesh', 'Assam', 'Bihar', 'Chhatt
 const PAYN = { cod: 'Cash on Delivery', razorpay: 'UPI / Card / Net banking (Razorpay)', cashfree: 'UPI / Card / Net banking (Cashfree)' };
 
 async function checkoutPage(el) {
-  let cart = getCart(), coupon = '', disc = 0;
+  let cart = getCart(), coupon = '', disc = 0, testc = 0;
   if (cart.length) { // refresh prices and stock from the server so the customer sees real numbers
     const all = await products();
     if (all) { const before = JSON.stringify(cart); cart = cart.map(i => { const p = all.find(x => x.id == i.id); return p && p.stock > 0 ? { ...i, p: p.price, m: p.mrp || 0, n: p.name + (p.size ? ' ' + p.size : ''), q: Math.min(i.q, p.stock, 10) } : null; }).filter(Boolean); if (JSON.stringify(cart) !== before) { store.set('itr_cart', cart); counts(); toast('We updated your cart with current prices and stock'); } }
@@ -299,7 +299,7 @@ async function checkoutPage(el) {
 <aside class="box co-sum"><details id="cosum" open><summary><span>Order summary</span><b id="sumtot"></b></summary><div id="sum"></div><div class="cpn"><input id="cpn" placeholder="Coupon code" autocomplete="off" autocapitalize="characters" aria-label="Coupon code"><button class="btn ghost sm" id="capply" type="button">Apply</button></div>${C.cp ? `<button class="cphint" id="cphint" type="button" data-code="${esc(C.cp.code)}">Tap to use <b>${esc(C.cp.code)}</b> and save ${inr(C.cp.off)}</button>` : ''}<p class="msg" id="cmsg"></p></details></aside></div>`;
   if (window.matchMedia('(max-width:860px)').matches) $('#cosum').open = false; // on a phone the summary starts folded; the total is in the Place order button
   const form = $('#cof'), walletUse = after => !(wal && wal.on && useW) ? 0 : Math.max(0, Math.min(wal.balance, Math.floor(wal.balance * wal.pct / 100), wal.maxOff ? Math.max(0, wal.maxOff - disc) : Infinity, after));
-  const totals = () => { const s = sum(getCart()), after = s - disc, w = walletUse(after), ship = after >= C.free ? 0 : C.fee, off = prepaidOff(after - w, (form.elements.method && form.elements.method.value) || 'cod'); return { s, ship, off, w, total: after - w - off + ship }; };
+  const totals = () => { const s = sum(getCart()), after = s - disc, w = testc ? 0 : walletUse(after), ship = testc || after >= C.free ? 0 : C.fee, off = testc ? 0 : prepaidOff(after - w, (form.elements.method && form.elements.method.value) || 'cod'); return { s, ship, off, w, total: after - w - off + ship }; };
   const drawSum = () => {
     const c = getCart(); if (!c.length) { checkoutPage(el); return; }
     const t = totals(), sv = saved(c);
@@ -307,10 +307,10 @@ async function checkoutPage(el) {
     $('#sum').innerHTML = `<table class="tbl">${c.map(i => `<tr><td>${esc(i.n)} × ${i.q}</td><td class="r">${inr(i.p * i.q)}</td></tr>`).join('')}${sv ? `<tr class="sv"><td>Saved on MRP</td><td class="r">${inr(sv)}</td></tr>` : ''}${disc ? `<tr><td>Coupon ${esc(coupon)}</td><td class="r">−${inr(disc)}</td></tr>` : ''}${t.w ? `<tr><td>Itraveda Wallet</td><td class=\"r\">−${inr(t.w)}</td></tr>` : ''}${t.off ? `<tr><td>Online payment discount</td><td class="r">−${inr(t.off)}</td></tr>` : ''}<tr><td>Shipping</td><td class="r">${t.ship ? inr(t.ship) : 'Free'}</td></tr><tr class="tot"><td>Total</td><td class="r">${inr(t.total)}</td></tr></table><button class="linkb" type="button" data-open="cart">Edit cart</button>`;
   };
   const applyCoupon = async (quiet) => {
-    const code = $('#cpn').value.trim(), m = $('#cmsg'); if (!code) { coupon = ''; disc = 0; drawSum(); return; }
+    const code = $('#cpn').value.trim(), m = $('#cmsg'); if (!code) { coupon = ''; disc = 0; testc = 0; drawSum(); return; }
     const r = await api('coupon', { code, subtotal: sum(getCart()) });
     const ph = $('#cphint'); if (ph) ph.hidden = !r.error;
-    if (r.error) { coupon = ''; disc = 0; if (!quiet) { m.textContent = r.error; m.className = 'msg err'; } } else { coupon = code.toUpperCase(); disc = r.discount; m.textContent = `Coupon applied: you save ${inr(disc)}`; m.className = 'msg ok'; }
+    if (r.error) { coupon = ''; disc = 0; testc = 0; if (!quiet) { m.textContent = r.error; m.className = 'msg err'; } } else { coupon = code.toUpperCase(); disc = r.discount; testc = r.test ? 1 : 0; m.textContent = `Coupon applied: you save ${inr(disc)}`; m.className = 'msg ok'; }
     drawSum();
   };
   cartListeners.push(() => { if (!$('#cof')) return; coupon ? applyCoupon(true) : drawSum(); });
@@ -701,3 +701,7 @@ const pp = $('[data-prepaid]'); if (pp && online() && saveText()) { $('span', pp
   face.addEventListener('dragstart', e => e.preventDefault());
   face.addEventListener('keydown', e => { if (e.key === 'ArrowRight') go(1); else if (e.key === 'ArrowLeft') go(-1); });
 })();
+
+/* flip-card language button (EN / हिं): switches every card; remembered on this device */
+{ const root = document.documentElement; try { if (localStorage.getItem('bl') === 'hi') root.dataset.bl = 'hi'; } catch { /* private mode */ }
+  document.addEventListener('click', e => { if (!e.target.closest('.bk-lg')) return; const hi = root.dataset.bl !== 'hi'; if (hi) root.dataset.bl = 'hi'; else delete root.dataset.bl; try { localStorage.setItem('bl', hi ? 'hi' : 'en'); } catch { /* ignore */ } }); }

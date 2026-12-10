@@ -2,6 +2,7 @@
 // 1. Security headers on EVERY response. (The public/_headers file only covers static files, not pages and API answers made by Functions.)
 // 2. A short edge cache for public GET responses (pages, product list, photos) so most visits never touch the database or R2.
 //    Only responses that say "public" in their own cache-control are stored, never one with an Authorization header, and never an error.
+import { getSettings } from '../lib/settings.js';
 const SECURITY = {
   'x-content-type-options': 'nosniff',
   'x-frame-options': 'DENY',
@@ -30,6 +31,7 @@ export async function onRequest(ctx) {
   let cache = null, key = request;
   try { if (request.method === 'GET' && !request.headers.has('authorization') && typeof caches !== 'undefined') cache = caches.default; key = cacheKey(request); } catch { cache = null; }
   if (cache) { try { const hit = await cache.match(key); if (hit) return secure(hit); } catch { /* fall through to a normal response */ } }
+  try { await getSettings(ctx.env); } catch { /* defaults */ } // loads the delivery / online-payment numbers saved in Admin
   const res = await ctx.next();
   if (cache && res.status === 200 && /(^|[\s,])public/i.test(res.headers.get('cache-control') || '') && !res.headers.has('set-cookie')) {
     try { ctx.waitUntil(cache.put(key, res.clone())); } catch { /* caching is best effort */ }

@@ -1,6 +1,6 @@
 import { esc, inr, pimg, lookVars, ASSET_V } from '../../lib/util.js';
 import { SITE, CATS, LEGACY, catSlug, siteOrigin, biz, nounOf, pctOff, range, vLabel } from '../../lib/site.js';
-import { page, card, bottle, stars, notFound, breadcrumbLD, priceBlock, ICON } from '../../lib/layout.js';
+import { page, card, blurb, bottle, stars, notFound, breadcrumbLD, priceBlock, ICON } from '../../lib/layout.js';
 import { listProducts } from '../../lib/catalog.js';
 
 // Phase 4: glass-wrap spin. A product with a flat label (public/products/GROUP-label.webp) and a cut-out (GROUP-cut.webp) gets a Spin button.
@@ -22,12 +22,13 @@ export async function onRequest(ctx) {
     return to ? Response.redirect(origin + (to.startsWith('/') ? to : '/product/' + to), 301) : notFound(ctx, 'Product');
   }
   const url = origin + '/product/' + p.slug, ck = catSlug(p.category), cat = CATS[ck];
-  const [rvq, sibq, rel, gift, look] = await Promise.all([
+  const [rvq, sibq, rel, gift, look, bl] = await Promise.all([
     D.prepare('select name,rating,text,created from reviews where product_id=? and approved=1 order by id desc limit 20').bind(p.id).all(),
     p.grp ? D.prepare('select slug,size,price,mrp,stock,img from products where grp=? and active=1 and price>0 order by price,id').bind(p.grp).all() : { results: [] },
     ck ? listProducts(env, { cat: ck, limit: 8 }) : [],
     D.prepare('select id,slug,name,price from products where slug=? and active=1 and price>0 and stock>0').bind(SITE.giftSlug).first(),
-    (async () => { try { return await D.prepare('select color,why from product_look where key=?').bind(p.grp || p.slug).first(); } catch { return null; } })() // table is made by itraveda_all.sql; missing = default colour
+    (async () => { try { return await D.prepare('select color,why from product_look where key=?').bind(p.grp || p.slug).first(); } catch { return null; } })(), // table is made by itraveda_all.sql; missing = default colour
+    (async () => { try { return await D.prepare('select en,hi from product_blurb where key=?').bind(p.grp || p.slug).first(); } catch { return null; } })() // short English / Hindi description for the flip side
   ]);
   const rv = rvq.results, sib = sibq.results, related = rel.filter(x => !(p.grp && x.grp === p.grp) && x.id !== p.id).slice(0, 4);
   const avg = rv.length ? rv.reduce((a, x) => a + x.rating, 0) / rv.length : 0;
@@ -62,7 +63,7 @@ export async function onRequest(ctx) {
   const meta = p.scent || notes.length || p.intent ? `<div class="pdp-meta">${p.scent ? `<p><b>Scent family</b>${esc(p.scent)}</p>` : ''}${notes.length ? `<p><b>Notes</b>${notes.map(n => `<span class="note">${esc(n)}</span>`).join('')}</p>` : ''}${p.intent ? `<p><b>When to wear</b>${esc(p.intent)}</p>` : ''}</div>` : '';
   // Back of the main photo (Flip button): reason line, scent, notes, when to wear, sizes. Everything comes from fields the product already has.
   const why = String(look?.why || '').slice(0, 120), sizeTxt = sib.length > 1 ? sib.map(x => x.size).join(' · ') : '';
-  const flipBack = `<div class="face fb"><small class="eyebrow">${esc(p.scent || p.category)}</small>${why ? `<p class="bk-w">${esc(why)}</p>` : ''}${notes.length ? `<div class="bk-g"><h4>Notes</h4><p class="bk-n">${notes.map(n => `<span>${esc(n)}</span>`).join('')}</p></div>` : ''}${p.intent ? `<div class="bk-g"><h4>When to wear</h4><p class="bk-i">${esc(p.intent)}</p></div>` : ''}${!why && !notes.length && !p.intent ? `<p class="bk-w">${esc(p.tagline)}</p>${p.desc ? `<p class="bk-i">${esc(String(p.desc).slice(0, 220))}</p>` : ''}` : ''}${sizeTxt ? `<p class="bk-s">${vLabel(p.grp)}: ${esc(sizeTxt)}</p>` : ''}</div>`;
+  const flipBack = `<div class="face fb"><small class="eyebrow">${esc(p.scent || p.category)}</small>${why ? `<p class="bk-w">${esc(why)}</p>` : ''}${bl && (bl.en || bl.hi) ? blurb(bl.en, bl.hi, 'pdp') : ''}${notes.length ? `<div class="bk-g"><h4>Notes</h4><p class="bk-n">${notes.map(n => `<span>${esc(n)}</span>`).join('')}</p></div>` : ''}${p.intent ? `<div class="bk-g"><h4>When to wear</h4><p class="bk-i">${esc(p.intent)}</p></div>` : ''}${!why && !notes.length && !p.intent ? `<p class="bk-w">${esc(p.tagline)}</p>${p.desc ? `<p class="bk-i">${esc(String(p.desc).slice(0, 220))}</p>` : ''}` : ''}${sizeTxt ? `<p class="bk-s">${vLabel(p.grp)}: ${esc(sizeTxt)}</p>` : ''}</div>`;
   const freeLine = p.price >= SITE.freeShipOver ? 'Free shipping on this order' : `Free shipping above ${inr(SITE.freeShipOver)}`;
   const hrs = b.hours ? ' · ' + esc(b.hours) : '';
   const support = b.wa ? `<a href="https://wa.me/${b.wa}" rel="noopener"><b>WhatsApp support</b></a>${hrs}` : `<b>Need help?</b> <a href="/contact">Contact us</a>${hrs}`;
