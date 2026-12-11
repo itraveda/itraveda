@@ -72,7 +72,9 @@ export async function onRequest(ctx) {
   const nm = noun === 'product' ? p.name : p.name + ' ' + cap(noun);
   const sentence = `${title} ${noun === 'product' ? '' : noun + ' '}at ${inr(p.price)}${p.mrp > p.price ? ` (MRP ${inr(p.mrp)})` : ''}. `.replace(/\s+/g, ' ');
 
+  const lcp = gal[0] || img, hints = lcp && /^\/products\//.test(lcp) ? [`<${pimg(lcp, 'sm')}>; rel=preload; as=image; imagesrcset="${pimg(lcp, 'sm')} 560w, ${pimg(lcp, 'md')} 800w, ${pimg(lcp)} 1200w"; imagesizes="(max-width:860px) 100vw, 560px"; fetchpriority=high`] : []; // main photo starts downloading with the page
   return page(ctx, {
+    hints,
     title: `${title} | Buy ${nm} Online | Itraveda`, desc: (sentence + String(p.desc || p.tagline)).slice(0, 158), path: '/product/' + p.slug, bodyClass: 'pdp-page',
     keywords: [p.name + ' ' + noun, 'buy ' + p.name + ' ' + noun, ...(p.size ? [p.name + ' ' + p.size] : []), ...(cat?.keywords || [])], ogType: 'product', image: img,
     scripts: [],
@@ -85,7 +87,7 @@ export async function onRequest(ctx) {
       }
     }],
     body: `<section class="wrap pad pdp-sec" data-vc data-id="${p.id}" data-n="${esc(title)}" data-p="${p.price}" data-cat="${esc(p.category)}"><nav class="crumbs" aria-label="Breadcrumb"><a href="/">Home</a> / <a href="/shop">Shop</a>${cat ? ` / <a href="/collection/${ck}">${esc(cat.name)}</a>` : ''}</nav>
-<div class="pdp"${lookVars(look?.color) ? ` style="${lookVars(look.color)}"` : ''}><div class="pdp-gal"><div class="pdp-flip flip"><div class="fin"><div class="face ff"><div class="pdp-media">${media}${off ? `<span class="badge">${off}% off</span>` : ''}${wrapCv}</div></div>${flipBack}</div><button class="fbtn lbl" type="button" aria-expanded="false" aria-label="Show notes and sizes">${ICON.flip}<span>Flip</span></button>${wrapBtn}</div>${thumbs}<p class="pdp-hint">${spin ? 'Turn the bottle with Spin · Flip for scent notes' : 'Drag the photo to tilt it · Flip for scent notes'}</p></div><div class="pdp-info">
+<div class="pdp"${lookVars(look?.color) ? ` style="${lookVars(look.color)}"` : ''}><div class="pdp-gal"><div class="pdp-flip flip"><div class="fin"><div class="face ff"><div class="pdp-media">${media}${off ? `<span class="badge">${off}% off</span>` : ''}${wrapCv}</div></div>${flipBack}</div><button class="fbtn lbl" type="button" aria-expanded="false" aria-label="Show notes and sizes">${ICON.flip}<span>Flip</span></button>${wrapBtn}</div>${thumbs}<p class="pdp-hint">${spin ? 'Tap the photo to zoom · Spin the bottle · Flip for notes' : 'Tap the photo to zoom · Flip for scent notes'}</p></div><div class="pdp-info">
 <small class="eyebrow">${esc(p.category)}</small><h1>${esc(title)}</h1>${hi}${rv.length ? `<p class="rate">${stars(avg)} <a href="#reviews">${avg.toFixed(1)} · ${rv.length} review${rv.length > 1 ? 's' : ''}</a></p>` : ''}
 <p class="tag">${esc(p.tagline)}</p>
 <p class="price-l"><b>${inr(p.price)}</b>${p.mrp > p.price ? ` <s class="mrp">${inr(p.mrp)}</s> <span class="off">${off}% off</span>` : ''}<small>Inclusive of all taxes</small></p>${low}${coupon}${sizes}${buy}${dlv}

@@ -563,6 +563,58 @@ const pp = $('[data-prepaid]'); if (pp && online() && saveText()) { $('span', pp
   }
 }
 
+/* ---------- home: hero 3D coverflow (v13 slide + depth) with the v14 card look ---------- */
+(() => {
+  const $ = (s, r = document) => r.querySelector(s), $$ = (s, r = document) => [...r.querySelectorAll(s)];
+  const hs = $('[data-hc]'), stage = hs && $('.hc-stage', hs), track = hs && $('.hc-track', hs), cards = track ? $$('.hc-card', track) : [], dots = hs ? $$('.h3d-dot', hs) : [];
+  if (!hs || cards.length < 2) return;
+  const n = cards.length, calm = document.documentElement.classList.contains('calm') || matchMedia('(prefers-reduced-motion:reduce)').matches;
+  let cur = 0, timer = 0, paused = false, seen = true, sx = 0, lx = 0, lt = 0, vx = 0, down = false, moved = false;
+  const wrap = o => ((o + n / 2) % n + n) % n - n / 2;
+  const stepPx = () => { const c = cards[0]; return Math.max(80, (c ? c.offsetWidth : 300) * .64); };
+  // frac = how far the finger has dragged, in card steps; the cards follow the finger live
+  const render = (frac = 0) => {
+    cards.forEach((c, i) => { const o = wrap(i - cur + frac), a = Math.abs(o); c.style.setProperty('--o', o.toFixed(3)); c.style.setProperty('--ao', Math.min(a, 3).toFixed(3)); c.classList.toggle('on', a < .5); c.classList.toggle('far', a > 1.6); c.tabIndex = a < .5 ? 0 : -1; c.setAttribute('aria-hidden', a > 1.6 ? 'true' : 'false'); c.draggable = false; });
+    dots.forEach((d, k) => { d.classList.toggle('on', k === cur); d.setAttribute('aria-current', k === cur ? 'true' : 'false'); });
+  };
+  const go = i => { cur = ((i % n) + n) % n; render(); };
+  render();
+  $$('.h3d-nav', hs).forEach(b => { b.hidden = false; b.addEventListener('click', () => go(cur + +b.dataset.d)); });
+  dots.forEach((d, i) => d.addEventListener('click', () => go(i)));
+  hs.addEventListener('keydown', e => { if (e.key === 'ArrowRight') { e.preventDefault(); go(cur + 1); } else if (e.key === 'ArrowLeft') { e.preventDefault(); go(cur - 1); } });
+  // swipe or drag: the cards move with the finger; let go and it settles on the nearest card (a quick flick is enough)
+  stage.addEventListener('pointerdown', e => { if (e.button) return; down = true; moved = false; sx = lx = e.clientX; lt = e.timeStamp; vx = 0; });
+  addEventListener('pointermove', e => {
+    if (!down) return; const dx = e.clientX - sx;
+    if (!moved && Math.abs(dx) > 5) { moved = true; hs.classList.add('dg'); }
+    if (!moved) return;
+    const dt = Math.max(1, e.timeStamp - lt); vx = .8 * vx + .2 * ((e.clientX - lx) / dt); lx = e.clientX; lt = e.timeStamp;
+    render(Math.max(-1.4, Math.min(1.4, dx / (stepPx() * .75))));
+  }, { passive: true });
+  const release = e => {
+    if (!down) return; down = false; if (!moved) return;
+    hs.classList.remove('dg'); const dx = e.clientX - sx, fast = Math.abs(vx) > .18 && Math.abs(dx) > 10;
+    if (e.type === 'pointerup' && (Math.abs(dx) > stepPx() * .09 || fast)) go(cur + (dx < 0 ? 1 : -1)); else render();
+    setTimeout(() => { moved = false; }, 0);
+  };
+  addEventListener('pointerup', release); addEventListener('pointercancel', release);
+  track.addEventListener('click', e => {
+    if (moved) { e.preventDefault(); return; }
+    const c = e.target.closest('.hc-card'); if (c && !c.classList.contains('on')) { e.preventDefault(); go(cards.indexOf(c)); }
+  }, true);
+  // small 3D tilt + light shine that follow the mouse (desktop only)
+  if (!calm) {
+    stage.addEventListener('pointermove', e => { if (e.pointerType !== 'mouse' || down) return; const r = stage.getBoundingClientRect(), x = (e.clientX - r.left) / r.width, y = (e.clientY - r.top) / r.height, s = track.style; s.setProperty('--ty', ((x - .5) * 10).toFixed(1) + 'deg'); s.setProperty('--tx', ((.5 - y) * 6).toFixed(1) + 'deg'); s.setProperty('--sx', (x * 100).toFixed(0) + '%'); s.setProperty('--sy', (y * 100).toFixed(0) + '%'); }, { passive: true });
+    stage.addEventListener('pointerleave', () => { ['--tx', '--ty', '--sx', '--sy'].forEach(p => track.style.removeProperty(p)); });
+  }
+  const start = () => { clearInterval(timer); if (!calm) timer = setInterval(() => { if (!paused && !down && seen && !document.hidden) go(cur + 1); }, 4800); };
+  ['mouseenter', 'focusin', 'touchstart'].forEach(ev => hs.addEventListener(ev, () => { paused = true; }, { passive: true }));
+  ['mouseleave', 'focusout'].forEach(ev => hs.addEventListener(ev, () => { paused = false; }));
+  hs.addEventListener('touchend', () => { setTimeout(() => { paused = false; }, 6000); }, { passive: true });
+  if ('IntersectionObserver' in window) new IntersectionObserver(es => { seen = es[0].isIntersecting; }).observe(hs);
+  start();
+})();
+
 /* ---------- home: hero 3D card: slider (arrows, dots, swipe, autoplay) + pointer tilt ---------- */
 (() => {
   const $ = (s, r = document) => r.querySelector(s), $$ = (s, r = document) => [...r.querySelectorAll(s)];
@@ -670,3 +722,69 @@ const pp = $('[data-prepaid]'); if (pp && online() && saveText()) { $('span', pp
 /* flip-card language button (EN / हिं): switches every card; remembered on this device */
 { const root = document.documentElement; try { if (localStorage.getItem('bl') === 'hi') root.dataset.bl = 'hi'; } catch { /* private mode */ }
   document.addEventListener('click', e => { if (!e.target.closest('.bk-lg')) return; const hi = root.dataset.bl !== 'hi'; if (hi) root.dataset.bl = 'hi'; else delete root.dataset.bl; try { localStorage.setItem('bl', hi ? 'hi' : 'en'); } catch { /* ignore */ } }); }
+/* ---------- photo viewer: tap a product photo to see it bigger (swipe/arrows for the next one, tap to zoom, Esc closes) ---------- */
+(() => {
+  const q = (s, r = document) => r.querySelector(s);
+  const calm = document.documentElement.classList.contains('calm') || matchMedia('(prefers-reduced-motion:reduce)').matches;
+  const big = u => String(u || '').replace(/-(?:th|xs|sm|md)(\.(?:webp|jpg))(\?.*)?$/, '$1$2');
+  let box, img, cnt, nav, list = [], i = 0, zoom = false, back = null, p0 = null;
+  const setZoom = (on, e) => {
+    zoom = on; img.classList.toggle('z', on);
+    if (on && e) { const r = img.getBoundingClientRect(); img.style.setProperty('--zx', ((e.clientX - r.left) / r.width * 100).toFixed(1) + '%'); img.style.setProperty('--zy', ((e.clientY - r.top) / r.height * 100).toFixed(1) + '%'); }
+  };
+  const show = () => {
+    setZoom(false); img.src = list[i];
+    cnt.textContent = list.length > 1 ? `${i + 1} / ${list.length}` : '';
+    nav.forEach(b => { b.hidden = list.length < 2; });
+    [i + 1, i - 1].forEach(k => { const u = list[(k + list.length) % list.length]; if (u && list.length > 1) new Image().src = u; }); // next/previous ready in advance
+  };
+  const go = d => { if (list.length > 1) { i = (i + d + list.length) % list.length; show(); } };
+  const close = () => {
+    if (!box || box.hidden) return; box.classList.remove('in'); document.documentElement.classList.remove('lbx-on');
+    setTimeout(() => { box.hidden = true; img.removeAttribute('src'); }, calm ? 0 : 200);
+    if (back && back.focus) back.focus({ preventScroll: true });
+  };
+  const build = () => {
+    box = document.createElement('div'); box.className = 'lbx'; box.hidden = true;
+    box.setAttribute('role', 'dialog'); box.setAttribute('aria-modal', 'true'); box.setAttribute('aria-label', 'Photo viewer');
+    box.innerHTML = '<button type="button" class="lbx-x" aria-label="Close">&times;</button><button type="button" class="lbx-n prev" aria-label="Previous photo">&#8249;</button><figure class="lbx-f"><img alt="" decoding="async" draggable="false"></figure><button type="button" class="lbx-n next" aria-label="Next photo">&#8250;</button><p class="lbx-c" aria-live="polite"></p>';
+    document.body.appendChild(box);
+    img = q('img', box); cnt = q('.lbx-c', box); nav = [q('.prev', box), q('.next', box)];
+    q('.lbx-x', box).addEventListener('click', close);
+    nav[0].addEventListener('click', () => go(-1)); nav[1].addEventListener('click', () => go(1));
+    box.addEventListener('pointerdown', e => { if (e.target.closest('button')) return; p0 = { x: e.clientX, y: e.clientY }; });
+    box.addEventListener('pointermove', e => { if (zoom && (e.pointerType === 'mouse' || p0)) setZoom(true, e); });
+    box.addEventListener('pointerup', e => {
+      if (!p0) return; const dx = e.clientX - p0.x, dy = e.clientY - p0.y; p0 = null;
+      if (!zoom && Math.abs(dx) > 50 && Math.abs(dx) > Math.abs(dy) * 1.3) return go(dx < 0 ? 1 : -1); // swipe = next / previous
+      if (!zoom && dy > 90 && Math.abs(dy) > Math.abs(dx) * 1.5) return close(); // swipe down closes
+      if (Math.hypot(dx, dy) > 10) return;
+      if (e.target === img) setZoom(!zoom, e); else close(); // tap photo = zoom in/out, tap outside = close
+    });
+    box.addEventListener('pointercancel', () => { p0 = null; });
+    document.addEventListener('keydown', e => {
+      if (box.hidden) return;
+      if (e.key === 'Escape') { e.preventDefault(); close(); } else if (e.key === 'ArrowRight') go(1); else if (e.key === 'ArrowLeft') go(-1);
+      else if (e.key === 'Tab') { const f = [...box.querySelectorAll('button:not([hidden])')], a = f.indexOf(document.activeElement); e.preventDefault(); f[(a + (e.shiftKey ? -1 : 1) + f.length) % f.length].focus(); }
+    });
+  };
+  window.ITR_LBX = (urls, k = 0, alt = '') => {
+    if (!box) build(); list = urls.filter(Boolean).map(big); if (!list.length) return; i = Math.min(Math.max(0, k), list.length - 1);
+    back = document.activeElement; img.alt = alt; box.hidden = false; document.documentElement.classList.add('lbx-on'); show();
+    requestAnimationFrame(() => box.classList.add('in')); q('.lbx-x', box).focus({ preventScroll: true });
+  };
+})();
+(() => {
+  const $$ = (s, r = document) => [...r.querySelectorAll(s)];
+  const open = m => {
+    const f = m.closest('.pdp-flip'); if (f && (f.classList.contains('on') || f.classList.contains('spin'))) return;
+    if (m.id === 'gmain') { const ths = $$('.pdp-thumbs .th'); if (ths.length) return window.ITR_LBX(ths.map(t => t.dataset.gthumb), Math.max(0, ths.findIndex(t => t.classList.contains('on'))), m.alt); }
+    window.ITR_LBX([m.dataset.zoom || m.currentSrc || m.src], 0, m.alt);
+  };
+  // a tap (not a drag or swipe) on the photo opens the viewer; drag-to-tilt and swipe-for-next keep working
+  let d = null;
+  document.addEventListener('pointerdown', e => { const m = !e.button && e.target.closest('#gmain,img[data-zoom]'); d = m ? { m, x: e.clientX, y: e.clientY, t: e.timeStamp } : null; }, true);
+  document.addEventListener('pointerup', e => { if (!d) return; const { m, x, y, t } = d; d = null; if (Math.hypot(e.clientX - x, e.clientY - y) < 8 && e.timeStamp - t < 600) open(m); }, true);
+  const g = document.getElementById('gmain');
+  if (g) { g.tabIndex = 0; g.setAttribute('role', 'button'); g.setAttribute('aria-label', 'Open photo bigger: ' + (g.alt || 'product photo')); g.addEventListener('keydown', e => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); open(g); } }); }
+})();
