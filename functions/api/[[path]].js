@@ -1,9 +1,9 @@
-import { J, mail, mailOn, hashPw, checkPw, sign, verify, hmacHex, safeEq, emailOk, cleanPhone, phoneOk, strongPw, rand6, esc, colorOk } from '../../lib/util.js';
+import { J, mail, mailOn, hashPw, checkPw, sign, verify, hmacHex, safeEq, emailOk, cleanPhone, strongPw, rand6, esc, colorOk } from '../../lib/util.js';
 import { SITE, RETIRED_COUPONS, siteOrigin, orderNo, prepaidOff } from '../../lib/site.js';
 import { getSettings, n as sn, on as son } from '../../lib/settings.js';
 import * as W from '../../lib/wallet.js';
 import { phoneError, nameError, lineError, cityError, pinError, pinLookup, sameState } from '../../lib/address.js';
-import { trackLink, srTrack, orderStatusFor, carrierName, httpUrl } from '../../lib/ship.js';
+import { trackLink, srTrack, orderStatusFor, carrierName } from '../../lib/ship.js';
 import { ADMIN2, ROUTES2 } from '../../lib/admin2.js';
 import { invoiceAttachment } from '../../lib/invoice.js';
 import { otpMail, welcomeMail, passwordChangedMail, customerOrderMail, adminOrderMail, shippedMail, restockMail } from '../../lib/mails.js';

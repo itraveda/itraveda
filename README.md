@@ -1,12 +1,21 @@
-# Latest update: home hero rebuilt with a 3D product card, aligned to the design (v58)
+# Latest update: 100 ml perfumes on the home page, photos on the site's colours, cleaner code (v60)
 
-Commit and push. `public/style.css` and `public/app.js` were rebuilt from `src/`; asset version is now 54, so browsers load the new hero. No D1 change needed for this step.
+1. Run `itraveda_all.sql` once in D1 (safe to repeat), then commit and push. `public/style.css` is rebuilt and asset version is 56.
+- **Home page perfumes show the 100 ml bottle** (its photo and price, with "100 ml bottle · also 50 ml" under the name). Opening a card goes to the 100 ml page, and the size picker there still lets people choose 50 ml. The order of the perfumes is unchanged and the /collection pages still list each perfume from its smallest size.
+- **First photo of 44 products re-done** as a studio shot on the sage / beige / burgundy background (soft arch, burgundy outline, floor shadow), made from your own white-background product photos. New files are named `<photo>-t.webp` (with -xs, -sm, -md, -th sizes) in `public/products`. The SQL puts the new photo first in each product's gallery and keeps the old photos after it. A product whose first photo you changed in Admin is not touched. Products with no clean studio shot (Makarand 6 ml, Suvaas, Saurabhya 6 ml, Jalaj, Camphor, Shri Ram diffuser, Sankalp gift set, Shrikhand 3 ml) keep their old first photo, but a card now borrows another size's new photo when it has one (for example Shrikhand).
+- The Kashmiri Oudh 50 ml studio photo has the name spelled "Kashmini Oudh" on the bottle, so it was not used. Please fix that photo if you can.
+- **Cleaner and faster:** the first hero photo is preloaded (Link header), new photos are not blended twice on cards, price rows wrap neatly, and unused code was removed (old hero helpers, one unused function, unused imports).
 
-- **3D card:** the hero product now sits on a real 3D card with visible thickness (stacked burgundy edge), a soft floor shadow, a glossy shine, and a slow idle float. On desktop it tilts toward the pointer; on phones it floats gently. It is switched off for visitors who prefer reduced motion (and when the site's `calm` mode is on).
-- **Alignment fixed:** the beige panel is now part of the hero grid itself (not a fixed percentage of the screen), so the card is always centred in it and the headline lines up with the logo at every screen width, from phones to wide monitors.
-- **Phones:** the card comes first on a beige panel with a slanted lower edge, then the sage block with the text and buttons.
-- **Hero-products slider:** if you have chosen hero products in Admin, the existing 3D slider is used instead, sits in the same beige panel and keeps its own 3D look; its depth shadow is now burgundy-tinted to suit the palette.
-- Files changed: `lib/pages.js` (hero markup), `src/app.js` (pointer tilt), `src/style.css` (hero + 3D card).
+# Latest update: home hero is now one 3D card slider, lighter and faster (v59)
+
+Commit and push; nothing to run in D1. `public/style.css` and `public/app.js` were rebuilt from `src/`, asset version is 55, so browsers load the new hero.
+
+- **Your hero products now appear on the 3D card** (Admin > hero products still controls which ones and their order, up to 6). Each slide shows the product photo, name, short line, and "From ₹… · Shop now →"; tap or click the card to open the product. If no hero products are chosen, a single Makarand card is shown.
+- **Controls:** arrows, dots, swipe left/right on phones, left/right arrow keys, and a gentle auto-slide that pauses on hover/touch/focus and when the hero is off screen.
+- **3D look:** cream-mat card with a stacked burgundy edge, soft floor shadow, glossy shine, slow idle float, and a tilt that follows the mouse on desktop. Switched off for visitors who prefer reduced motion and by the site's `calm` mode.
+- **Design alignment:** the beige panel is part of the hero grid, so the card is always centred in it and the headline lines up with the logo at every width. On phones the card comes first on beige with a slanted edge, then the sage block with the text and buttons.
+- **Lighter site:** the old coverflow slider and the unused arc gallery were removed (125 CSS rules and two script blocks). `style.css` is about 9.5 KB smaller and `app.js` about 2 KB smaller. Photos use proper `srcset` sizes, only the first slide loads at high priority, the animation pauses when off screen, and the hero uses CSS paint containment.
+- Files changed: `lib/pages.js` (hero markup), `src/app.js` (slider + tilt), `src/style.css` (hero + cleanup).
 
 # Latest update: new colour style, Option C (sage + warm beige + deep burgundy) (v57)
 

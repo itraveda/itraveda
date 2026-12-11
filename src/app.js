@@ -181,38 +181,9 @@ document.addEventListener('keydown', e => { if (e.key === 'Escape') closeAll(); 
   }
 }
 
-/* ---------- home: hero 3D card follows the pointer ---------- */
-{
-  const hero = $('.hero'), t = hero && $('[data-tilt]', hero), card = t && $('.h3d-card', t);
-  if (card && !document.documentElement.classList.contains('calm') && !matchMedia('(prefers-reduced-motion:reduce)').matches) {
-    let raf = 0, tx = 0, ty = 0;
-    const apply = () => { raf = 0; const s = card.style; s.setProperty('--rx', (6 - ty * 16).toFixed(1) + 'deg'); s.setProperty('--ry', (-14 + tx * 26).toFixed(1) + 'deg'); s.setProperty('--sx', (50 + tx * 70).toFixed(0) + '%'); s.setProperty('--sy', (30 + ty * 70).toFixed(0) + '%'); };
-    const move = e => { const r = t.getBoundingClientRect(); tx = Math.max(-1, Math.min(1, (e.clientX - r.left - r.width / 2) / (r.width * 1.1))); ty = Math.max(-1, Math.min(1, (e.clientY - r.top - r.height / 2) / (r.height * 1.1))); if (!raf) raf = requestAnimationFrame(apply); };
-    const rest = () => { tx = ty = 0; if (!raf) raf = requestAnimationFrame(apply); };
-    hero.addEventListener('pointermove', move, { passive: true });
-    ['pointerleave', 'pointerup', 'pointercancel'].forEach(n => hero.addEventListener(n, rest));
-  }
-}
-/* ---------- home: hero arc rolls with scroll speed, collections fan like a deck ---------- */
+/* ---------- home: collections fan like a deck ---------- */
 {
   const calm = document.documentElement.classList.contains('calm');
-  const arc = $('[data-arc]'), items = arc ? $$('.arc-i', arc) : [];
-  if (arc && !calm && items.length) {
-    const base = items.map(i => +i.dataset.a);
-    let off = 0, v = 0, last = scrollY, raf = 0, seen = true;
-    const put = () => items.forEach((el, i) => {
-      const a = base[i] + off, t = a * Math.PI / 180, st = el.style, k = Math.min(1, Math.abs(a) / 30);
-      st.setProperty('--x', (Math.sin(t) * 140).toFixed(1)); st.setProperty('--y', ((1 - Math.cos(t)) * 140).toFixed(1)); st.setProperty('--r', a.toFixed(1));
-      st.setProperty('--s', (1 - Math.abs(a) / 110).toFixed(3)); st.setProperty('--z', Math.round(Math.cos(t) * 100)); st.setProperty('--b', (Math.min(2.5, Math.abs(v) * .35) * k).toFixed(2));
-    });
-    const tick = () => {
-      raf = 0; v *= .86; off = Math.max(-30, Math.min(30, (off + v) * .94));
-      if (Math.abs(off) < .05 && Math.abs(v) < .05) { off = v = 0; put(); return; }
-      put(); raf = requestAnimationFrame(tick);
-    };
-    addEventListener('scroll', () => { const d = scrollY - last; last = scrollY; if (!seen) return; v = Math.max(-9, Math.min(9, v + d * .1)); if (!raf) raf = requestAnimationFrame(tick); }, { passive: true });
-    if ('IntersectionObserver' in window) new IntersectionObserver(es => { seen = es[0].isIntersecting; }).observe(arc);
-  }
   const deck = $('[data-deck]'), tiles = deck ? $$('.tile', deck) : [];
   if (deck && !calm && tiles.length) {
     let raf = 0;
@@ -592,58 +563,40 @@ const pp = $('[data-prepaid]'); if (pp && online() && saveText()) { $('span', pp
   }
 }
 
-/* ---------- home: hero 3D card slider (coverflow) ---------- */
+/* ---------- home: hero 3D card: slider (arrows, dots, swipe, autoplay) + pointer tilt ---------- */
 (() => {
   const $ = (s, r = document) => r.querySelector(s), $$ = (s, r = document) => [...r.querySelectorAll(s)];
-  const hs = $('[data-hs]'), track = hs && $('.hs-track', hs), cards = track ? $$('.hs-card', track) : [], dots = hs ? $$('.hs-dot', hs) : [];
-  if (!hs || cards.length < 2) return;
-  const n = cards.length, prev = $('.hs-nav.prev', hs), next = $('.hs-nav.next', hs);
+  const w = $('[data-h3d]'), t = w && $('[data-tilt]', w), card = t && $('.h3d-card', t);
+  if (!card) return;
+  const faces = $$('.h3d-face', card), dots = $$('.h3d-dot', w), n = faces.length, hero = w.closest('.hero') || w;
   const calm = document.documentElement.classList.contains('calm') || matchMedia('(prefers-reduced-motion:reduce)').matches;
-  let cur = 0, timer = 0, paused = false, seen = true, sx = 0, st = 0, lx = 0, lt = 0, vx = 0, down = false, moved = false;
-  const wrap = o => ((o + n / 2) % n + n) % n - n / 2;
-  const stepPx = () => { const c = cards[0]; return Math.max(80, (c ? c.offsetWidth : 300) * .64); };
-  // frac = how far the finger has dragged, in card steps; the cards follow the finger live
-  const render = (frac = 0) => {
-    cards.forEach((c, i) => { const o = wrap(i - cur + frac), a = Math.abs(o); c.style.setProperty('--o', o.toFixed(3)); c.style.setProperty('--ao', Math.min(a, 3).toFixed(3)); c.classList.toggle('on', a < .5); c.classList.toggle('far', a > 1.6); c.tabIndex = a < .5 ? 0 : -1; c.setAttribute('aria-hidden', a > 1.6 ? 'true' : 'false'); c.draggable = false; });
-    dots.forEach((d, k) => d.classList.toggle('on', k === cur));
+  let cur = 0, paused = false, seen = true, sx = 0, down = false, moved = false;
+  const go = i => {
+    cur = ((i % n) + n) % n;
+    faces.forEach((f, k) => { const on = k === cur; f.classList.toggle('on', on); if (on) f.removeAttribute('aria-hidden'); else f.setAttribute('aria-hidden', 'true'); f.tabIndex = on ? 0 : -1; });
+    dots.forEach((d, k) => { d.classList.toggle('on', k === cur); d.setAttribute('aria-current', k === cur ? 'true' : 'false'); });
   };
-  const go = i => { cur = ((i % n) + n) % n; render(); };
-  hs.classList.add('cf'); render();
-  if (prev) { prev.hidden = false; prev.addEventListener('click', () => go(cur - 1)); }
-  if (next) { next.hidden = false; next.addEventListener('click', () => go(cur + 1)); }
-  dots.forEach((d, i) => d.addEventListener('click', () => go(i)));
-  hs.addEventListener('keydown', e => { if (e.key === 'ArrowRight') { e.preventDefault(); go(cur + 1); } else if (e.key === 'ArrowLeft') { e.preventDefault(); go(cur - 1); } });
-  // swipe or drag: the cards move with the finger; let go and it settles on the nearest card (a quick flick is enough)
-  track.addEventListener('pointerdown', e => { if (e.button) return; down = true; moved = false; sx = lx = e.clientX; st = lt = e.timeStamp; vx = 0; });
-  addEventListener('pointermove', e => {
-    if (!down) return; const dx = e.clientX - sx;
-    if (!moved && Math.abs(dx) > 5) { moved = true; hs.classList.add('dg'); }
-    if (!moved) return;
-    const dt = Math.max(1, e.timeStamp - lt); vx = .8 * vx + .2 * ((e.clientX - lx) / dt); lx = e.clientX; lt = e.timeStamp;
-    render(Math.max(-1.4, Math.min(1.4, dx / (stepPx() * .75))));
-  }, { passive: true });
-  const release = e => {
-    if (!down) return; down = false; if (!moved) return;
-    hs.classList.remove('dg'); const dx = e.clientX - sx, fast = Math.abs(vx) > .18 && Math.abs(dx) > 10;
-    if (e.type === 'pointerup' && (Math.abs(dx) > stepPx() * .09 || fast)) go(cur + (dx < 0 ? 1 : -1)); else render();
-    setTimeout(() => { moved = false; }, 0);
-  };
-  addEventListener('pointerup', release); addEventListener('pointercancel', release);
-  track.addEventListener('click', e => {
-    if (moved) { e.preventDefault(); return; }
-    const c = e.target.closest('.hs-card'); if (c && !c.classList.contains('on')) { e.preventDefault(); go(cards.indexOf(c)); }
-  }, true);
-  // small 3D tilt that follows the mouse (desktop only)
-  if (!calm) {
-    hs.addEventListener('pointermove', e => { if (e.pointerType !== 'mouse' || down) return; const r = hs.getBoundingClientRect(); track.style.setProperty('--ty', (((e.clientX - r.left) / r.width - .5) * 8).toFixed(1) + 'deg'); track.style.setProperty('--tx', ((.5 - (e.clientY - r.top) / r.height) * 5).toFixed(1) + 'deg'); }, { passive: true });
-    hs.addEventListener('pointerleave', () => { track.style.removeProperty('--tx'); track.style.removeProperty('--ty'); });
+  if (n > 1) {
+    $$('.h3d-nav', w).forEach(b => { b.hidden = false; b.addEventListener('click', () => go(cur + +b.dataset.d)); });
+    dots.forEach((d, k) => d.addEventListener('click', () => go(k)));
+    w.addEventListener('keydown', e => { if (e.key === 'ArrowRight') go(cur + 1); else if (e.key === 'ArrowLeft') go(cur - 1); });
+    card.addEventListener('pointerdown', e => { if (e.button) return; down = true; moved = false; sx = e.clientX; });
+    addEventListener('pointerup', e => { if (!down) return; down = false; const dx = e.clientX - sx; if (Math.abs(dx) > 40) { moved = true; go(cur + (dx < 0 ? 1 : -1)); setTimeout(() => { moved = false; }, 0); } });
+    addEventListener('pointercancel', () => { down = false; });
+    card.addEventListener('click', e => { if (moved) e.preventDefault(); }, true);
+    ['mouseenter', 'focusin', 'touchstart'].forEach(ev => w.addEventListener(ev, () => { paused = true; }, { passive: true }));
+    ['mouseleave', 'focusout'].forEach(ev => w.addEventListener(ev, () => { paused = false; }));
+    w.addEventListener('touchend', () => { setTimeout(() => { paused = false; }, 6000); }, { passive: true });
+    if (!calm) setInterval(() => { if (!paused && !down && seen && !document.hidden) go(cur + 1); }, 5200);
   }
-  const start = () => { clearInterval(timer); if (!calm) timer = setInterval(() => { if (!paused && !down && seen && !document.hidden) go(cur + 1); }, 4800); };
-  ['mouseenter', 'focusin', 'touchstart'].forEach(ev => hs.addEventListener(ev, () => { paused = true; }, { passive: true }));
-  ['mouseleave', 'focusout'].forEach(ev => hs.addEventListener(ev, () => { paused = false; }));
-  hs.addEventListener('touchend', () => { setTimeout(() => { paused = false; }, 6000); }, { passive: true });
-  if ('IntersectionObserver' in window) new IntersectionObserver(es => { seen = es[0].isIntersecting; }).observe(hs);
-  start();
+  // animation only runs while the hero is on screen
+  if ('IntersectionObserver' in window) new IntersectionObserver(es => { seen = es[0].isIntersecting; t.classList.toggle('off', !seen); }).observe(w);
+  if (calm) return;
+  let raf = 0, tx = 0, ty = 0;
+  const apply = () => { raf = 0; const s = card.style; s.setProperty('--rx', (6 - ty * 16).toFixed(1) + 'deg'); s.setProperty('--ry', (-14 + tx * 26).toFixed(1) + 'deg'); s.setProperty('--sx', (50 + tx * 70).toFixed(0) + '%'); s.setProperty('--sy', (30 + ty * 70).toFixed(0) + '%'); };
+  const rest = () => { tx = ty = 0; if (!raf) raf = requestAnimationFrame(apply); };
+  hero.addEventListener('pointermove', e => { if (e.pointerType !== 'mouse') return; const r = t.getBoundingClientRect(); tx = Math.max(-1, Math.min(1, (e.clientX - r.left - r.width / 2) / (r.width * 1.1))); ty = Math.max(-1, Math.min(1, (e.clientY - r.top - r.height / 2) / (r.height * 1.1))); if (!raf) raf = requestAnimationFrame(apply); }, { passive: true });
+  hero.addEventListener('pointerleave', rest);
 })();
 
 /* ---------- product page: whole-bottle turn (v44) + photo swipe ---------- */
